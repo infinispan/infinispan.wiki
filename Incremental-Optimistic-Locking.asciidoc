@@ -50,7 +50,7 @@ This is a variation of the async incremental approach in which, during the initi
 
 image::https://community.jboss.org/servlet/JiveServlet/downloadImage/16657/hybrid.png[]
 
-.Notes on the diagram
+==== Notes on the diagram
 * 1a, 1b and 1c happen in parallel as 2-way rpcs
 * 1b fails to acquire lock on b
 * when multicast 1 finishes, N1 is aware that lock acquistion failed on N3 but succeeded on N2 and N4
