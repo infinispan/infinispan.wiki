@@ -32,12 +32,14 @@ This means that locks are NOT acquired in the order in which the corresponding o
 There is a chance for two keys touched by the same transaction to have the same consistent hash value.
 
 In this case:
+
 * it is still possible to have deadlocks 
 * the possibility of consistent hash collision to happen is rather small, assuming the consistent hash has a uniform distribution
 * even if this collision happens, the consistency guaranteed are not violated
 
 === Value
 This prepare-time ordering approach offers a simple and elegant way of reducing the number of deadlocks when the in memory-gird is configured with optimistic locking:
+
 * no effort is required from the user to define an total order relation over the keys placed in the grid
 * the computational effort for reordering the key is not significant
 * the user does not have to know all the keys used within a transaction a priori, that mens a very flexible programming model   
