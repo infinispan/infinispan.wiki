@@ -1,4 +1,3 @@
-== Rules on using the design wiki
 The design wiki is meant to hold design documentation.
 
 === Writing effective designs
