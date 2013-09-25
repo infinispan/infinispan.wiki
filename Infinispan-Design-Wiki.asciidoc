@@ -1,0 +1,9 @@
+== Design Wiki
+
+Welcome to Infinispan's design wiki.
+Design documents are created and stored here.
+
+NOTE: This is the successor to link:http://community.jboss.org/en/infinispan[].
+Design documents have been migrated from that document to this location.
+
+== Contents
