@@ -1,28 +1,36 @@
-== Context
-When using link:https://community.jboss.org/docs/DOC-16973[optimistic locking] we still have a deadlock situation which is not covered by the lock reordering:
-- Tx1 and Tx2 transactions executing in parallel on two nodes N1 and N2 and writing the keys {a,b}
-- consistentHash(a) = {N3} and consistentHash(b) = {N4}
-- with some right timing, during prepare time it is possible for these two transactions to deadlock:
-Tx1 lock acquired on "a" @ N3
-Tx2 lock acquired on "b" @ N4
-Tx1 cannot progress acquiring  lock on "b" @ N4, that lock is acquired by Tx2
-Tx2 cannot acquire lock on "a" @ N3 as that lock is held by Tx1
-Tx1 and Tx2 are waiting for each other => deadlock
-Note: this problem stands disregarding the number of owners for a key.
+=== Context
+When using link:Optimistic-Locking-In-Infinispan[optimistic locking] we still have a deadlock situation which is not covered by the link:Lock-Reordering-For-Avoiding-Deadlocks[lock reordering]:
 
-Solution
+* Tx1 and Tx2 transactions executing in parallel on two nodes `N1` and `N2` and writing the keys `{a,b}`
+* `consistentHash(a) = {N3}` and `consistentHash(b) = {N4}`
+* with some right timing, during prepare time it is possible for these two transactions to deadlock:
+** Tx1 lock acquired on "a" @ N3
+** Tx2 lock acquired on "b" @ N4
+** Tx1 cannot progress acquiring  lock on "b" @ N4, that lock is acquired by Tx2
+** Tx2 cannot acquire lock on "a" @ N3 as that lock is held by Tx1
+** Tx1 and Tx2 are waiting for each other => deadlock
+
+NOTE: this problem stands disregarding the number of owners for a key.
+
+=== Solution
 The suggested solution for solving the above described deadlock is by enforcing transactions to acquire locks on remote nodes in the same order. Transactions, at prepare time, order the nodes it "touches" based on some criteria, and issues lock acquisition incrementally: it doesn't acquire lock on a node the the order sequence until it has a lock on the previous node in the sequence (and consequently on all the nodes before it).
-Node ordering can be defined based on cluster's view. An alternative ordering approach is consistentHash(nodeAddress), but that might lead to conflicts when node that have addresses mapping to the same value.
-In the example above, considering the view = {N1, N2, N3, N4} and incremental lock acquisition:
-Tx1 acquires lock on a@ N3
-Tx2 tries to acquire lock on a@ N3. It cannot acquire and waits for Tx1 to release it
-Tx1 acquires locks on b@ N4, completes and releases locks
-Tx2 acquires lock on a@ N3
-Tx2 acquires lock on b@ N4 and completes as well
+
+Node ordering can be defined based on cluster's view. An alternative ordering approach is `consistentHash(nodeAddress)`, but that might lead to conflicts when node that have addresses mapping to the same value.
+
+In the example above, considering the view = `{N1, N2, N3, N4}` and incremental lock acquisition:
+
+* Tx1 acquires lock on a@ N3
+* Tx2 tries to acquire lock on a@ N3. It cannot acquire and waits for Tx1 to release it
+* Tx1 acquires locks on b@ N4, completes and releases locks
+* Tx2 acquires lock on a@ N3
+* Tx2 acquires lock on b@ N4 and completes as well
+
 Following sections discusses two approaches for acquiring locks incrementally.
-Direct incremental locking
-In this approach, N1 does all the RPCs needed for acquiring locks in sequence. The diagram below illustrates how this happens, measuring performance based on one-way network latency.
-direct.png
+
+==== Direct incremental locking
+In this approach, N1 does all the RPCs needed for acquiring locks in sequence. The diagram below illustrates how this happens, measuring performance based on link:http://en.wikipedia.org/wiki/Latency_(engineering)[one-way network latency].
+
+img::https://community.jboss.org/servlet/JiveServlet/downloadImage/16657/direct.png[]
 
 The numbers on the arrows identify one-way network calls: N1 first locks a@N2 (1) and then waits for acknowledgement (2), then b@N3 (RPC 2) etc. With this approach, the cost of an transactions, estimated as one-way network calls is: 2 x number of nodes touched by a transaction. The next section describes a less costly approach.
 
