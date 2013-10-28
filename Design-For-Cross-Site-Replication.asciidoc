@@ -105,3 +105,52 @@ Following list of features are considered as low priority for the first iteratio
 
 === Related design documents
 link:https://community.jboss.org/wiki/RAC[Reliable Asynchrounous Clustering]
+
+=== State Transfer between sites (version 2) (Work In Progress...)
+
+Notes/Comments:
+
+* it supports a multiple site-master in cross-site replication
+* during stable state, the receiver site-master does not keep any state. Its job is only to forward the commands to the correct nodes (when possible) or broadcast them.
+* as in version 1, the cross-site state transfer is triggered by a system administrator (via JMX probably)
+
+In all the description below, we assume that LON is requiring the state from NYC. Also, in order to support concurrent state transfer and processing incoming requests, each LON node keeps a collection of keys updated by incoming requests in order to discard the state transfer for that key, if the state transfer is delivered after the request.
+
+==== Cross-Site state transfer for transactional cache (one phase)
+
+* When a NYC site-master receives the +XSStateRequestCommand+, it forwards it to all the nodes in the site.
+* Each node in NYC site set LON as active and they can start forwarding requests to it.
+** At the same time, each NYC primary owner starts iterating over all keys (in-memory and in persistence) and sends them, splitting them in chunks.
+* Each node in LON applies the corresponding state.
+* When a NYC node finishes the sending of state, it notifies it own site-master (the site-master which received the state transfer request)
+* Finally, when all NYC nodes has finished, the LON can start processing local requests.
+
+==== Cross-Site state transfer for transactional cache (two phases)
+
+* When a NYC site-master receives the +XSStateRequestCommand+, it forwards it to all the nodes in the site.
+* Each node in NYC site set LON as active and they can start forwarding requests to it.
+** Each primary NYC node blocks temporarily the prepare/commit/rollback commands
+** they iterate over all the transaction in transaction table that are prepared but not committed/rollbacked (note: this is safe because if the transaction is committed, then the data is already in data container and it will be sent. if it is rollbacked, then we don't care. Also, after this point, the prepares/commits/rollbacks are forward to the new site when received).
+** transfer all the transactions to LON (and prepare them).
+* Finally, they start to send the data the same way as above.
+
+*How to handle the Commit/Rollback reordering?*
+
+1. avoiding it. If we make the sent of the prepare transactions synchronously, the CommitCommand can never be received before the PrepareCommand. 
+** pros: no more complicated logic to handle it
+** cons: higher perform impact since the sent of all prepared transactions can be expensive.
+
+2. handle it. if the remote transactions does not exists, then we can enqueue the CommitCommand. then, after the Prepare is received, we can safely process the CommitCommand
+* pros: lower perform impact since the blocking time is only the time it takes to iterate over the transaction table (fast)
+* cons: the logic is more complex but it should be relative simply to implement.
+
+==== Cross-Site state transfer for non-transactional cache
+
+In this scenario, the algorithm is the same as above. Since we have no transaction to move, we can start immediately to transfer the keys and forward the requests.
+
+=== Conflict resolution
+
+Conflict resolution can be solved by the application is we allow it to register some policy to handle it. However, some default policies can be implemented and ready to use, such as:
+
+* randomly choose a winner site.
+* promote a site as primary and in case of conflict the primary site modifications always wins.
