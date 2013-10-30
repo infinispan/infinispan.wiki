@@ -16,8 +16,7 @@ In the first iteration we plan to enhance the support for partition detection an
 # Design
 
 The partition handling policy is configured in the _availability_  section of the global configuration:
-`
-    <infinispan>
+`  <infinispan>
        <global>
            <availability>
                <!-- this is the handler that will be invoked on every node in order to handle partition.
@@ -34,46 +33,49 @@ The partition handling policy is configured in the _availability_  section of t
     </inifinispan>
 `
 
-`interface PartitionContext {
-    /**
-     * returns the list of members before the partition happened.
-    */
-    View getPreviousView();
+`
+    interface PartitionContext {
+        /**
+         * returns the list of members before the partition happened.
+        */
+        View getPreviousView();
    
-   /**
-     * returns the list of members as seen within this partition.
-    */
-    View getCurrentView();
+       /**
+         * returns the list of members as seen within this partition.
+        */
+        View getCurrentView();
    
-   /**
-    * Returns true if this partition might not contain all the data present in the cluster before
-    * partitioning happened. E.g. if numOwners=5 and only 3 nodes left in the other partition, then 
-    * this method returns false. If 6 nodes left this method returns true.
-    * Note: in future release for distributed caches, this method might do some smart computing based on 
-    * segment allocations, so even if > numOwners nodes have left, this method might still return true.
-    */
-    boolean isDataLost();
+       /**
+        * Returns true if this partition might not contain all the data present in the cluster before
+        * partitioning happened. E.g. if numOwners=5 and only 3 nodes left in the other partition, then 
+        * this method returns false. If 6 nodes left this method returns true.
+        * Note: in future release for distributed caches, this method might do some smart computing based on 
+        * segment allocations, so even if > numOwners nodes have left, this method might still return true.
+        */
+        boolean isDataLost();
     
-    /**
-    * Marks the current partition as read only (writes are rejected with a PartitionUnavailableException).
-    **/   
-    currentPartitionReadOnly();
+        /**
+        * Marks the current partition as read only (writes are rejected with a PartitionUnavailableException).
+        **/   
+        currentPartitionReadOnly();
      
-    /**
-    * Marks the current partition as available or not (writes are rejected with a 
-    *  PartitionUnavailableException).
-    **/   
-    currentPartitionAvailable(boolean available);
- }`
+        /**
+        * Marks the current partition as available or not (writes are rejected with a 
+        *  PartitionUnavailableException).
+        **/   
+        currentPartitionAvailable(boolean available);
+    }
+`
 
-`interface PartitionHandlingStrategy {
-   /**
-   * Might query the PartitionContext in order to determine if this is the primary partition, based on 
-   * quorum and mark the partition unavailable/readonly.
-   **/
-   void handlePartition(PartitionContext pc);
- }`
-
+`
+    interface PartitionHandlingStrategy {
+       /**
+       * Might query the PartitionContext in order to determine if this is the primary partition, based on 
+       * quorum and mark the partition unavailable/readonly.
+       **/
+       void handlePartition(PartitionContext pc);
+     }
+`
 
 ## To be further considered
 The partition handling strategy is intended for the whole cache manager. Wouldn't it make more sense to have a per cache strategy? E.g. a certain cache might not even be affected by a partition (e.g. if asymmetric clusters are used).
