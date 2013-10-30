@@ -1,11 +1,12 @@
 #Context
-The current(as of Infinispan 6.0) eventing support in Infinispan has the following limitation: the registered listeners are local to the node where the event has produced. E.g. considering an distributed cache with _numOwners=2_ which runs on nodes {A,B,C,D,E} and _K_ being a key in the cache, with owners(K)={A,B}. A [@CacheListener](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/server/websocket/CacheListener.html) instance registered on node C does not receive notifications on any events related to the key _K_ such as the entry being created, removed or updated. It is only the **local** listeners in A and B which receive this notifications. 
-This document describes an design approach for implementing **cluster** listeners: listeners that are to be notified on certain events disregarding where the events actually occurred. Resuming the previous example, a **cluster** listener registered on C can subscribe to notifications of events originated by adding, removing or updating _K_.
+The current(as of Infinispan 6.0) eventing support in Infinispan has the following limitation: the registered listeners are local to the node where the event has produced. E.g. considering an distributed cache with _numOwners=2_ which runs on nodes {A,B,C,D,E} and _K_ being a key in the cache, with owners(K)={A,B}. A [@CacheListener](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/server/websocket/CacheListener.html) instance registered on node C does not receive notifications on any events related to the key _K_ such as the entry being created, removed or updated. It is only the **local** listeners in A and B which receive this notifications.
+ 
+This wiki page describes an design approach for implementing **cluster** listeners: listeners that are to be notified on certain events disregarding where the events actually occurred. Resuming the previous example, a **cluster** listener registered on C can subscribe to notifications of events originated by adding, removing or updating _K_.
 
 ## Befits
 There are several problems that **clustered** listeners help solving:
-* [materialized views] (http://en.wikipedia.org/wiki/Materialized_view): for queries that are run very frequently against the grid, instead of repeating the query on every request, one can register a cluster listener that would define the query and keep track of the query result. This fits very nicely for situations where the query is run frequently but the result of the query is amended rarely. 
-* [Complex Event Process (CEP)] (http://en.wikipedia.org/wiki/Complex_event_processing) because the listeners allow state, certain basic CEP conditions can be implemented within the listeners. For more complex state processing (or in order be allowed to define CEP logic dynamically) an proper CEP engine can be plugged in, such as [Drools](http://www.jboss.org/drools/)
+* [materialized views] (http://en.wikipedia.org/wiki/Materialized_view): for queries that are run very frequently against the grid (e.g. few k times a second) instead of repeating the query on every request, one can register a cluster listener that defines the query and keep track of the query result. This fits very nicely for situations where the query is run frequently but the result of the query is amended rarely. 
+* [Complex Event Process (CEP)] (http://en.wikipedia.org/wiki/Complex_event_processing) because the listeners allow keeping state between invocations, certain basic CEP conditions can be implemented within the listeners. For more complex state processing (or in order be allowed to define CEP logic dynamically) an proper CEP engine can be plugged in, such as [Drools](http://www.jboss.org/drools/)
 
 #Suggested solution
 For consistency and simplicity we plan to build the cluster listener logic on top of the existing  [@CacheListener](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/server/websocket/CacheListener.html) API. 
@@ -19,14 +20,15 @@ The existing `Cache` API adds an overloaded `addListener` method with the follow
 * @param filter decides which events should be feed to the listener. Particularly relevant for cluster 
 * listeners as it reduces the network traffic by only propagating the relevant events to the node where the 
 * listener is registered.
-* @param converter creates a projection on the filtered entry's value which will be returned e.g. by the 
+* @param converter creates a projection on the filtered entry's value which is then returned by the 
 * CacheEntryCreatedEvent#getValue(). Particularly relevant for clustered listeners in order to reduce the 
-* size of the data sent by the event originating node to the event consuming node. 
+* size of the data sent by the event originating node to the event consuming node (where the listener is 
+* located). 
 */
 Cache.addListener(Object listener, Filter filter, Converter converter);
 ```
 
-The listener annotation will be enhanced with two new attributes:
+The listener annotation is enhanced with two new attributes:
 ```java
 public @interface Listener {
   /**
@@ -38,13 +40,18 @@ public @interface Listener {
 
   /**
   * For clustered listeners only: if set to true then the entire existing state within the cluster is 
-  * evaluated as well and entryAdded events are triggered against the listener during registration.  
+  * evaluated. For existing matches of the value, an entryAdded events is triggered against the listener    
+  * during registration.  
   **/
   boolean includeCurrentState() default false;
 }
 ```
 
 ```java
+/**
+* Accepts or rejects an entry based on key, value and metadata. In the case of entries being removed, the 
+* value and the metadata are null. 
+*/
 interface Filter<K,V> {
   boolean accept(K key, V value, Metadata metadata)
 }
@@ -60,7 +67,7 @@ interface Convertor<K,V,C> {
 ```
 
 ##Lifecycle
-The listener can be registered with the `Cache.addListener` method described above and is active till one of the following two events happen:
+The (cluster) listener can be registered with the `Cache.addListener` method described above and is active till one of the following two events happen:
 * it is explicitly unregistered by invoking `Cache.removeListener`
 * the node on which the listener was registered crashes
 
