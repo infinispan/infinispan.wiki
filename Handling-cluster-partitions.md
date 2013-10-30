@@ -62,13 +62,13 @@ The partition handling policy is configured in the _availability_  section of t
         /**
         * Marks the current partition as read only (writes are rejected with a PartitionUnavailableException).
         **/   
-        currentPartitionReadOnly();
+        void currentPartitionReadOnly();
      
         /**
         * Marks the current partition as available or not (writes are rejected with a 
         *  PartitionUnavailableException).
         **/   
-        currentPartitionAvailable(boolean available);
+        void currentPartitionAvailable(boolean available);
     }
 ```
 
