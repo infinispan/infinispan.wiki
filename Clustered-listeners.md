@@ -94,3 +94,4 @@ The sequence diagram below describes how we plan to implement listeners.
 If a node crashes, then the filters originated from that node are removed from the list (assuming the filter is not in use by listeners registered on other nodes). This can be implemented using a ViewChangeListener.
 
 #Related
+JIRA: [ISPN-3355] (https://issues.jboss.org/browse/ISPN-3355)
