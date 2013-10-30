@@ -16,7 +16,8 @@ In the first iteration we plan to enhance the support for partition detection an
 # Design
 
 The partition handling policy is configured in the _availability_  section of the global configuration:
-`  <infinispan>
+```xml
+  <infinispan>
        <global>
            <availability>
                <!-- this is the handler that will be invoked on every node in order to handle partition.
@@ -31,9 +32,10 @@ The partition handling policy is configured in the _availability_  section of t
        </global>
      ...
     </inifinispan>
-`
+```
 
-`    interface PartitionContext {
+```java
+    interface PartitionContext {
         /**
          * returns the list of members before the partition happened.
         */
@@ -64,9 +66,9 @@ The partition handling policy is configured in the _availability_  section of t
         **/   
         currentPartitionAvailable(boolean available);
     }
-`
+```
 
-`
+```java
     interface PartitionHandlingStrategy {
        /**
        * Might query the PartitionContext in order to determine if this is the primary partition, based on 
@@ -74,7 +76,7 @@ The partition handling policy is configured in the _availability_  section of t
        **/
        void handlePartition(PartitionContext pc);
      }
-`
+```
 
 ## To be further considered
 The partition handling strategy is intended for the whole cache manager. Wouldn't it make more sense to have a per cache strategy? E.g. a certain cache might not even be affected by a partition (e.g. if asymmetric clusters are used).
