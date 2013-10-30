@@ -33,8 +33,7 @@ The partition handling policy is configured in the _availability_  section of t
     </inifinispan>
 `
 
-`
-    interface PartitionContext {
+`    interface PartitionContext {
         /**
          * returns the list of members before the partition happened.
         */
