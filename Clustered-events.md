@@ -60,14 +60,18 @@ interface Convertor<K,V,C> {
 ```
 
 ##Lifecycle
-The listener can be registered 
+The listener can be registered with the `Cache.addListener` method described above and is active till one of the following two events happen:
+* it is explicitly unregistered by invoking `Cache.removeListener`
+* the node on which the listener was registered crashes
 
 ##Guarantees
 ###Ordering
+For cluster listeners, the the order in which the cache is updates is reflected in the sequence of notifications received.
 ###Singularity
-
+The cluster listener does not guarantee that an event is sent once and only once. Implementors should guard agains a situation in which the same event is send twice or multiple times, i.e. the listener implementation should be idempotent.
 
 ##Internals
-
+Here's how we plan to implement listeners internally:
+- 
 
 #Related
