@@ -68,10 +68,22 @@ The listener can be registered with the `Cache.addListener` method described abo
 ###Ordering
 For cluster listeners, the the order in which the cache is updates is reflected in the sequence of notifications received.
 ###Singularity
-The cluster listener does not guarantee that an event is sent once and only once. Implementors should guard agains a situation in which the same event is send twice or multiple times, i.e. the listener implementation should be idempotent.
+The cluster listener does not guarantee that an event is sent once and only once. Implementors should guard agains a situation in which the same event is send twice or multiple times, i.e. the listener implementation should be idempotent. Implementors can expect singularity to be honored for stable clusters and outside of the time span in which synthetic events are generated as a result of _includeCurrentState_.
 
 ##Internals
-Here's how we plan to implement listeners internally:
-- 
+The sequence diagram below describes how we plan to implement listeners. 
+
+* 1.1: the filter attached to the listener is broadcasted to all the nodes in the cluster. Each node holds a structure Filter -> {Node1, NodeX} mapping the set of nodes interested in events matching the given filter
+* 1.1.1.checkFilterAlreadyRegistered is a potential optimization for the case in which the same filter is used by multiple listeners within the cluster
+* 2: for each write request, the the registered filters are invoked and the corresponding remote listener(s) are notified
+
+###Handling includeCurrentState=true
+* in parallel with 1.1.1 a Map/Reduce command is run against the cluster that would feed @CacheEntryCreated events into the listener instance
+* after 1.1.1 completes, for every operation matching the filter, instead of 2.1.1:notifyRemoteFilterOnMatch, the node keeps a (bounded) queue of the modifications for future processing
+* after the Map/Reduce task is finalized the node where the listener is installed broadcasts a message to the cluster allowing the queue messages to be flushed
+* this approach guarantees ordering
+
+###Filter housekeeping
+If a node crashes, then the filters originated from that node are removed from the list (assuming the filter is not in use by listeners registered on other nodes). This can be implemented using a ViewChangeListener.
 
 #Related
