@@ -95,3 +95,6 @@ The partition handling policy is configured in the _availability_  section of t
 
 ## To be further considered
 The partition handling strategy is intended for the whole cache manager. Wouldn't it make more sense to have a per cache strategy? E.g. a certain cache might not even be affected by a partition (e.g. if asymmetric clusters are used).
+
+#Related
+JIRA: [ISPN-263] (https://issues.jboss.org/browse/ISPN-263)
