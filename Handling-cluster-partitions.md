@@ -5,6 +5,7 @@ This design documents a solution we consider for handling cluster partitions.
 
 # Possible approaches
 There are several approaches that can be taken for either mitigating or solving the partitioning problem:
+
 1. Redundant networks
   * using two (or more) physical networks infrastructures the nodes in your cluster can significantly reduce the chance for partitions to happen. E.g. if the cluster is connected by two networks, each network having an availability rate of 99%, then the overall availability of the system is 99.99%. This redundancy can be configured at OS level through [IP bonding](http://www.cyberciti.biz/tips/linux-bond-or-team-multiple-network-interfaces-nic-into-single-interface.html) and doesn't require any additional Infinispan/JGroups configuration
   * note that this approach, whilst feasible for many situations doesn't avoid the possibility for the partition to happen entirely.
