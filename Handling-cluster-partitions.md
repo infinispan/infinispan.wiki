@@ -5,10 +5,14 @@ This design documents a solution we consider for handling cluster partitions.
 
 # Possible approaches
 There are several approaches that can be taken for either mitigating or solving the partitioning problem:
-1. Redundant networks: using two (or more) physical networks infrastructures the nodes in your cluster can significantly reduce the chance for partitions to happen. E.g. if the cluster is connected by two networks, each network having an availability rate of 99%, then the overall availability of the system is 99.99%. This redundancy can be configured at OS level through [IP bonding](http://www.cyberciti.biz/tips/linux-bond-or-team-multiple-network-interfaces-nic-into-single-interface.html) and doesn't require any additional Infinispan/JGroups configuration.
-Note that this approach, whilst feasible for many situations doesn't avoid the possibility for the partition to happen entirely.
-2. Partition merging: in this approach the partitions can progress individually accepting read/writes from the user application (might cause inconsistencies as described above). When the two partition discover each other as a result of the network healing, the state is merged. There are several approaches to merge the state: e.g. automatic (would require each entry to be versioned) or pass the merging logic to the application.
-3. Primary partition: both partitions make a deterministic decision on which partition to stay active and which one to go in read-only mode (or even stop serving users entirely). The decision can be made based on quorum, e.g. the partition having **numMembers/2 + 1** nodes to win. When the network heals, the "loosing" partition can merge into the existing partition (which might have been modified in between) by wiping out its state and re-fetching it (state transfer).
+1. Redundant networks
+  * using two (or more) physical networks infrastructures the nodes in your cluster can significantly reduce the chance for partitions to happen. E.g. if the cluster is connected by two networks, each network having an availability rate of 99%, then the overall availability of the system is 99.99%. This redundancy can be configured at OS level through [IP bonding](http://www.cyberciti.biz/tips/linux-bond-or-team-multiple-network-interfaces-nic-into-single-interface.html) and doesn't require any additional Infinispan/JGroups configuration
+  * note that this approach, whilst feasible for many situations doesn't avoid the possibility for the partition to happen entirely.
+2. Partition merging
+  * in this approach the partitions can progress individually accepting read/writes from the user application (might cause inconsistencies as described above). When the two partition discover each other as a result of the network healing, the state is merged. There are several approaches to merge the state: e.g. automatic (would require each entry to be versioned) or pass the merging logic to the application.
+3. Primary partition
+  * both partitions make a deterministic decision on which partition to stay active and which one to go in read-only mode (or even stop serving users entirely). The decision can be made based on quorum, e.g. the partition having **numMembers/2 + 1** nodes to win
+  * when the network heals, the "loosing" partition can merge into the existing partition (which might have been modified in between) by wiping out its state and re-fetching it (state transfer)
 
 # Our approach
 In the first iteration we plan to enhance the support for partition detection and allow the user to react to a partition happening (custom policy) by making a partition as UNAVAILABLE (stop answering users' request), READ_ONLY or AVAILABLE. That is item 3 (Primary partition) as described in the previous section.
