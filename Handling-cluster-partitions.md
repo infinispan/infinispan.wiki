@@ -1,5 +1,6 @@
 # Problem
 It is possible and should be expected for a cluster to form multiple partitions (aka. [split brain](http://en.wikipedia.org/wiki/Split-brain_(computing)). E.g. if the cluster has the initial topology {A,B,C,D,E}, because of a network issue (e.g. router crash) it is possible for the cluster to split into two partitions {A,B,C} and {D,E}. Assuming DIST mode with _numOwners=2_, both partitions end up holding a subset of data and can individually be in inconsistent state.
+
 Partitions cause inconsistencies: if in the original cluster the key _K_ is owned by nodes D and E, after the split brain the {A,B,C} partition considers _K_ as null.
 At the moment Infinispan allows the users to be notified in the eventuality of a partition by registering [ViewChanged](http://docs.jboss.org/infinispan/6.0/apidocs/index.html?org/infinispan/notifications/class-use/Listener.html) listers but it doesn't offer any support for the user to react to the partition e.g. by making the cluster as inactive in order to avoid inconsistent reads. 
 This wiki page documents a solution we consider for better handling of cluster partitions.
