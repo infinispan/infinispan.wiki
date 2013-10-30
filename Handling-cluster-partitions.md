@@ -16,19 +16,22 @@ In the first iteration we plan to enhance the support for partition detection an
 # Design
 
 The partition handling policy is configured in the _availability_  section of the global configuration:
-`<infinispan>
-   <global>
-     <availability>
-        <!-- this is the handler that will be invoked on every node in order to handle partition.
-             Nodes within the same partition are expected to react consistently to the partition change.-->
-        <partition-handling strategy="org.acme.MyPartitionStategy"/>
-        <!-- The following might be added in the future release in order to control system's availability                    when the persistent store is out...         
-         <persistence-failure strategy="org.acme.MyPersistenceFailuerStrategy"/>
-        -->
-     </availability>
-   </global>
-   ...
- </inifinispan>
+`
+    <infinispan>
+       <global>
+           <availability>
+               <!-- this is the handler that will be invoked on every node in order to handle partition.
+                Nodes within the same partition are expected to react consistently to the partition change.
+               --> 
+               <partition-handling strategy="org.acme.MyPartitionStategy"/>
+               <!-- The following might be added in the future release in order to control system's 
+               availability when the persistent store is out...         
+                < persistence-failure strategy="org.acme.MyPersistenceFailuerStrategy"/ >
+               -->
+           </availability>
+       </global>
+     ...
+    </inifinispan>
 `
 
 `interface PartitionContext {
