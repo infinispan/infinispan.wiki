@@ -16,8 +16,12 @@ The existing `Cache` API adds an overloaded `addListener` method with the follow
 ```java
 /**
 * Registers a listener that will be notified on events that pass the filter condition.
-* @param filter decides which events should be feed to the listener. Particularly relevant for cluster listeners as it reduces the network traffic by only propagating the relevant events to the node where the listener is registered.
-* @param converter creates a projection on the filtered entry's value which will be returned e.g. by the CacheEntryCreatedEvent#getValue(). Particularly relevant for clustered listeners in order to reduce the size of the data sent by the event originating node to the event consuming node. 
+* @param filter decides which events should be feed to the listener. Particularly relevant for cluster 
+* listeners as it reduces the network traffic by only propagating the relevant events to the node where the 
+* listener is registered.
+* @param converter creates a projection on the filtered entry's value which will be returned e.g. by the 
+* CacheEntryCreatedEvent#getValue(). Particularly relevant for clustered listeners in order to reduce the 
+* size of the data sent by the event originating node to the event consuming node. 
 */
 Cache.addListener(Object listener, Filter filter, Converter converter);
 ```
@@ -27,12 +31,14 @@ The listener annotation will be enhanced with two new attributes:
 public @interface Listener {
   /**
   * Defines whether the annotated listener is clustered or not. 
-  * Important: Clustered listener can only be notified for [removed](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/notifications/cachelistener/annotation/CacheEntryRemoved.html), [added](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/notifications/cachelistener/annotation/CacheEntryCreated.html) and [modified](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/notifications/cachelistener/annotation/CacheEntryModified.html) events.
+  * Important: Clustered listener can only be notified for @CacheEntryRemoved, @CacheEntryCreated and   
+  * CacheEntryModified events.
   */
   boolean clustered() default false;
 
   /**
-  * For clustered listeners only: if set to true then the entire existing state within the cluster is evaluated as well and entryAdded events are triggered against the listener during registration.  
+  * For clustered listeners only: if set to true then the entire existing state within the cluster is 
+  * evaluated as well and entryAdded events are triggered against the listener during registration.  
   **/
   boolean includeCurrentState() default false;
 }
