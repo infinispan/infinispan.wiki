@@ -12,18 +12,29 @@ For consistency and simplicity we plan to build the cluster listener logic on to
 
 ##API changes 
 
-A new method is added on the `Cache` API to allow cluster listener registration: 
+The existing `Cache` API adds an overloaded `addListener` method with the following signature: 
 ```java
 /**
-* Registers a clustered listener that will be notified on events that pass the filter condition.
-* The listener object should be annotated the same way as local listeners are being annotated, using 
-* the [@Listener] [@CacheListener](http://docs.jboss.org/infinispan/6.0/apidocs/org/infinispan/notifications/Listener.html). 
-* Unlike a local listener, a cluster listener can only register for the following type of events: @CacheEntryModified, @CacheEntryRemoved and @CacheEntryCreated.
-* @param filter decides which events should be feed to the cluster listener at the originating node, in order to reduce network traffic.
-* @param converter creates a projection on the filtered entry's value, in order to reduce network traffic.
-* This value will be returned e.g. by the CacheEntryCreatedEvent#getValue()
+* Registers a listener that will be notified on events that pass the filter condition.
+* @param filter decides which events should be feed to the listener. Particularly relevant for cluster listeners as it reduces the network traffic by only propagating the relevant events to the node where the listener is registered.
+* @param converter creates a projection on the filtered entry's value which will be returned e.g. by the CacheEntryCreatedEvent#getValue(). Particularly relevant for clustered listeners in order to reduce the size of the data send by the event originating node to the event consuming node. 
 */
-Cache.addClusteredListener(Object listener, Filter filter, Converter converter);
+Cache.addListener(Object listener, Filter filter, Converter converter);
+```
+
+The listener annotation will be enhanced with two new attributes:
+```java
+public @interface Listener {
+  /**
+  * Defines whether the annotated listener is clustered or not.
+  */
+  boolean clustered() default false;
+
+  /**
+  * For clustered listeners only: if set to true then the entire existing state within the cluster is evaluated as well and entryAdded events are triggered against the listener during registration.   
+  **/
+  boolean includeCurrentState() default false;
+}
 ```
 
 ```java
@@ -39,9 +50,14 @@ interface Filter<K,V> {
 interface Convertor<K,V,C> {
   C convert(K,V, Metadata metadata);
 }
-
+```
 
 ##Lifecycle
+The listener can be registered 
+
+##Guarantees
+###Ordering
+###Singularity
 
 
 ##Internals
