@@ -1,5 +1,7 @@
 Author: Bela Ban, Oct 2012
-(original: https://community.jboss.org/wiki/RAC[RAC])
+(original document: https://community.jboss.org/wiki/RAC[RAC])
+
+(related to https://github.com/infinispan/infinispan/wiki/Design-For-Cross-Site-Replication[Cross-Site Replication])
 
 = Overview
 
