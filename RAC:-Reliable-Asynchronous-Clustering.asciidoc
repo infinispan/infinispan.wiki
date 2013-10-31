@@ -166,34 +166,34 @@ All 3 queues are FIFO ordered and duplicate-free, ie. a FIFO-ordered set
 
 === Remove +UPDATE+ message
 
-The key primary owner will be the updater for that key and the 'stable storage' can be another Infinispan cache.
+The primary owner will be the updater for its own key and the 'stable storage' can be another Infinispan cache.
 
 * pros: 
-** no special behavior when nodes join and leave (the state transfer and the consistent hash does it)
-** no need to fetch the key remotely since the primary owner has the locally
+** no special code when nodes join and leave (the state transfer will make sure that the update keys will not be lost)
+** no need to fetch the key remotely since the primary owner has the values locally
 * cons:
-** more complex since we have another cache to manage
+** memory consumption by other cache. 
 
-Another alternative would be each owner (primary + backups) keeps a local set of updated keys.
+Note: another alternative would be each owner (primary + backups) keeps a local set of updated keys.
 
 === New locking for RAC +REPLICATE+ message
 
-In this topic the idea is to use a +synchronizer+, similar with the one currently used by L1. Each key will have a +synchronizer+ when a +REPLICATE+ message is sent or received to/from other site.
+It was also discussed the idea is to use a +synchronizer+ (similar with the one currently used by L1) to detect and solve possible conflicts between sites. In that way, each key will have a +synchronizer+ when a +REPLICATE+ message is sent/received to/from a remote site.
 
-On +REPLICATE+ to remote site:
+On +REPLICATE+ sent to remote site:
 
 * for each key, create if absent a new +synchronizer+
-** if +synchronizer+ exists, resolve conflict (or ignore the update for that key, since it was overwritten by the other site)
-* send +REPLICATE+ message
+** if +synchronizer+ exists, resolve conflict (or ignore the update for that key, since it was just overwritten by the other site value and we no longer has access to the old value)
+** else, send +REPLICATE+ message
 * if +synchronizer+ is still valid (see below), remove the key.
 
 On +REPLICATE+ from remote site:
 
 * for each key, create if absent a new +synchronizer+
 ** if +synchronizer+ exists, resolve conflict. Both sites sent the +REPLICATE+ message so we need to decide which value will be used as final value.
-* remove the key (if it exists)
+* remove the key if the +synchronized+ is still valid.
 
-On key updated by a transaction:
+On key updated by a local transaction:
 
 * if a +synchronizer+ exists, mark it as invalid (we have a new value to replicate to the other site)
-* add the key
+* add the key (if it does not exists already)
