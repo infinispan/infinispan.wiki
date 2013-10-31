@@ -95,3 +95,4 @@ If a node crashes, then the filters originated from that node are removed from t
 
 #Related
 JIRA: [ISPN-3355] (https://issues.jboss.org/browse/ISPN-3355)
+A relevant [discussion](http://markmail.org/thread/qanjofgmpyvdjnmg) on the mailing list is (even though interlaced with the partitioning one).
