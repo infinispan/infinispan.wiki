@@ -99,3 +99,4 @@ The partition handling strategy is intended for the whole cache manager. Wouldn'
 
 #Related
 JIRA: [ISPN-263] (https://issues.jboss.org/browse/ISPN-263)
+An interesting [mail discussion](http://infinispan.markmail.org/search/#query:+page:3+mid:qanjofgmpyvdjnmg+state:results) around the subject.
