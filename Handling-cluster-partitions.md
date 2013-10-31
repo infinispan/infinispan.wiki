@@ -92,6 +92,7 @@ The partition handling policy is configured in the _availability_  section of t
 * when an operation is rejected a custom exception exception is thrown to the user indicating the fact that the partition is not available (AvailabilityException)
 * the `PartitionContext.currentPartitionAvailable` and `PartitionContext.currentPartitionReadOnly` methods set the state of the `AvailabilityInterceptor` and are invoked by configured `PartitionHandlingStrategy` implementation 
 * the status of `AvailabilityInterceptor` is to be exposed through JMX operations as well (read/write)
+* we might also provide an @Merge listener implementation to automatically merge a primary partition with an secondary (unavailable) partition by making the later wipe out it state and re-fetch it from the former. This is a useful auto-healing tool for situations where the partitioning doesn't happen because of an network error but because of e.g. a long GC on an isolated node.
 
 ## To be further considered
 The partition handling strategy is intended for the whole cache manager. Wouldn't it make more sense to have a per cache strategy? E.g. a certain cache might not even be affected by a partition (e.g. if asymmetric clusters are used).
