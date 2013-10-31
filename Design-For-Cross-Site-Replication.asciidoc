@@ -106,7 +106,7 @@ Following list of features are considered as low priority for the first iteratio
 === Related design documents
 link:https://community.jboss.org/wiki/RAC[Reliable Asynchrounous Clustering]
 
-=== State Transfer between sites (version 2) (Work In Progress...)
+=== State Transfer between sites (version 2)
 
 Notes/Comments:
 
