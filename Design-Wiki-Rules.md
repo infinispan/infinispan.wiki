@@ -7,4 +7,4 @@ Designs should be written in Markdown.
 Try and make sure your design docs have references to JIRAs, as well as versions affected and target versions.
 
 # Images and diagrams
-Pictures speak a thousand words.  Use link:http://drive.google.com[Google Drive] to draw and host your images, and link to them from here.
+Pictures speak a thousand words.  Use [Google Drive](http://drive.google.com) to draw and host your images, and link to them from here.
