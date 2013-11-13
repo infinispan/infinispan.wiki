@@ -1,30 +1,29 @@
-# Introduction
-
 Security within Infinispan needs to be implemented at several layers:
 
-within the core library, to provide coarse and fine-grained access control to CacheManagers, Caches and data and to provide encryption of data
-over remote protocols, to obtain credentials from remote clients and to secure the transport using encryption
-between nodes in a cluster, so that only authorized nodes can join and to secure the transport using encryption
+* within the core library, to provide coarse and fine-grained access control to CacheManagers, Caches and data and to provide encryption of data
+* over remote protocols, to obtain credentials from remote clients and to secure the transport using encryption
+* between nodes in a cluster, so that only authorized nodes can join and to secure the transport using encryption
 
 In order to maximize compatibility and integration, Infinispan should use widespread security standards where possible and appropriate, such as X.509 certificates, SSL/TLS encryption and Kerberos.
 Also, to avoid pulling in any external dependencies and to increase the ease of integration with third party libraries and containers, the chosen implementation should make use of any facilities provided by the standard Java security libraries (JAAS, JSSE, JCA, JCE, SASL, etc).
 For this reason, the Infinispan core library will only provide interfaces and a set of basic implementations in its core library, with the possibility of an optional integration module which leverages PicketBox, the security library offered by the JBoss ecosystem.
-Embedded Security
+
+== Embedded Security
 Applications interact with Infinispan using its API within the same JVM. The two main components which are exposed by the Infinispan API are CacheManagers and Caches. If an application wants to interact with a secured CacheManager and Cache, it should provide an identity which Infinispan’s security layer will validate against a set of required roles and permissions. If the identity provided by the user application has sufficient permissions, then access will be granted, otherwise an exception indicating a security violation will be thrown. The identity is represented by the javax.security.auth.Subject class which is a wrapper around multiple Principals, e.g. a user and all the groups it belongs to. Since the Principal name is dependent on the owning system (e.g. a Distinguished Name in LDAP), Infinispan needs to be able to map Principal names to roles. Roles, in turn, represent one or more permissions. The following diagram shows the relationship between the various elements:
 
 ![Roles/Permissions mapping](SecurityRolesPermissions.png)
  
-# Embedded Permissions
+=== Embedded Permissions
 
 Access to a cache manager or a cache is controlled by using a list of required permissions. Permissions are concerned with the type of action that is performed on one of the above entities and not with the type of data being manipulated. Some of these permissions can be narrowed to specifically named entities, where applicable (e.g. a named cache). Depending on the type of entity, there are different types of permission available:
 
-### Cache Manager permissions
+==== Cache Manager permissions
 * CONFIGURATION (defineConfiguration): whether a new cache configuration can be defined
 * LISTEN (addListener): whether listeners can be registered against a cache manager
 * LIFECYCLE (stop): whether the cache manager can be stopped
 * ALL: a convenience permission which includes all of the above
 
-### Cache permissions
+==== Cache permissions
 * ACCESS (getCache): whether a specific cache can be obtained
 * READ (get, contains): whether entries can be retrieved from the cache
 * WRITE (put, putIfAbsent, replace, remove, evict): whether data can be written/replaced/removed/evicted from the cache
@@ -34,14 +33,14 @@ Access to a cache manager or a cache is controlled by using a list of required p
 * LIFECYCLE (stop): whether a cache can be stopped
 * ALL: a convenience permission which includes all of the above
 
-## Embedded Security Interceptor
+=== Embedded Security Interceptor
 For finer-grained control, an authorization interceptor can be registered at the cache level which can delegate authorization to a user-defined class. Such a class will receive as parameters the identity, the type of operation and the context (cache/key/value) so that it can also base its decision on payload.
 
-## Embedded Encryption
+=== Embedded Encryption
 
 TODO
 
-## Embedded API
+=== Embedded API
 In Java, executing code with a specific identity usually means wrapping the code to be executed within a PrivilegedAction:
 
 Subject.doAs(subject, new PrivilegedExceptionAction<Void>()  {
@@ -54,9 +53,11 @@ In addition, and for brevity, Infinispan’s DefaultCacheManager and DecoratedCa
 Embedded Configuration
 There are two levels of configuration: global and per-cache. The global configuration defines 
 
-### Programmatic
+==== Programmatic
 
-### Declarative
+TODO
+
+==== Declarative
 <infinispan>
    <global>
       <transport clusterName="foo">
@@ -82,11 +83,11 @@ There are two levels of configuration: global and per-cache. The global configur
    </namedCache>
 </infinispan>
 
-# Remote Protocol Security
+== Remote Protocol Security
 
 While at the embedded level authentication is delegated to an external entity (a JavaEE container, a security library such as PicketBox, custom JAAS classes, etc), the nature of remote protocols requires that authentication should be performed within the context of the protocol itself. This means that a server should challenge a client for credentials and then use those credentials to validate against one or more security domain providers. Once the validation has been performed, the client is issued a token for subsequent operations to avoid otherwise expensive revalidations. 
 
-## HotRod Security
+=== HotRod Security
 
 In order for users of the HotRod protocol to provide credentials for authentication and authorization, the protocol itself needs to implement an authentication operation and further enhance the header of all operations to carry a security token which will be used in subsequent operations to identify with the server.
 
@@ -96,7 +97,7 @@ The authentication operation must implement the following:
 * a secure way for client and server to exchange principal and credentials information.
 * the generation of a time-based session identifier to be used for all subsequent operations
 
-The implementation should be based upon the SASL framework, which provides methods for listing and negotiating an authentication mechanism and for performing all the challenge/response steps required to authenticate. Using SASL it is possible to support a variety of mechanism, depending on the installed providers. By default the Java SASL implementation supports CRAM-MD5, DIGEST-MD5 and GSSAPI (Kerberos v5). Additionally 
+The implementation should be based upon the SASL framework, which provides methods for listing and negotiating an authentication mechanism and for performing all the challenge/response steps required to authenticate. Using SASL it is possible to support a variety of mechanism, depending on the installed providers. By default the Java SASL implementation supports CRAM-MD5, DIGEST-MD5 and GSSAPI (Kerberos v5). 
 
 The following is an example sequence of operations performed by both the client and server to setup an authenticated dialogue:
 * the client connects to the server and invokes the MECHS operation to obtain a list of available mechanisms.
@@ -106,7 +107,9 @@ The following is an example sequence of operations performed by both the client 
 * the server generates a session token to be associated with the validated identity and stores it into an “authentication cache”. Session tokens will be set to expire after a period of inactivity.
 * the server returns the session token to the client who will need to add it to all subsequent requests for which it requires authenticated access
 
-## RESTful Security
+Once the HotRod server has obtained a Subject from the authentication sequence above, it will use it when invoking operations on the caches it exposes.
+
+=== RESTful Security
 
 REST uses the HTTP transport security features. Currently Infinispan’s restful server uses the servlet container’s authentication and authorization features in a limited fashion, by allowing a basic form of access-control. However security information obtained by the servlet container is not propagated further down the call-chain. This can be handled simply by passing such information using the API described in the previous paragraph about Embedded security.
 
@@ -114,11 +117,12 @@ REST uses the HTTP transport security features. Currently Infinispan’s restful
 
 The Memcached protocol implements security only in the context of its binary variant. As Infinispan’s Memcached module only implements the text variant, it is not currently possible to add authentication and authorization at this stage. When the binary protocol is implemented, it will need to be hooked up to the SASL framework similarly to what is done for HotRod.
 
-# Cluster Security
+== Cluster Security
 
-## Cluster Authentication
+=== Cluster Authentication
 
 JGroups offers an AUTH protocol which implements a token-based approach to authentication: only nodes who provide a valid token can join a cluster. While the implementation of the AUTH protocol is quite flexible in that it allows providing a custom token validator, all of the currently provided tokens suffer from replay attack vulnerabilities. For this reason, and also to provide more flexibility and symmetry with the remote protocols, a new SASL-based token will be developed. Depending on the 
 
-## Cluster Encryption
+=== Cluster Encryption
+
 The ENCRYPT protocol included with JGroups provides a way to encrypt the network traffic between nodes using either a user-specified algorithm and key size or with a key placed within a supplied KeyStore. For integration purposes some modifications will need to be made to the existing ENCRYPT implementation so that it can be supplied with a pre-existing instance of a KeyStore (e.g. one provided by EAP’s security subsystem or similar)
