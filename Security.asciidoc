@@ -42,6 +42,7 @@ For finer-grained control, an authorization interceptor can be registered at the
 TODO
 
 === Embedded API
+When a DefaultCacheManager has been constructed with security enabled using either the programmatic or declarative configuration, it will return appropriate SecureCache delegates which will check the security context before invoking any operations on the underlying caches.
 In Java, executing code with a specific identity usually means wrapping the code to be executed within a PrivilegedAction:
 
 Subject.doAs(subject, new PrivilegedExceptionAction<Void>()  {
