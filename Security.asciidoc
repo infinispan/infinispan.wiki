@@ -38,8 +38,7 @@ Access to a cache manager or a cache is controlled by using a list of required p
 For finer-grained control, an authorization interceptor can be registered at the cache level which can delegate authorization to a user-defined class. Such a class will receive as parameters the identity, the type of operation and the context (cache/key/value) so that it can also base its decision on payload.
 
 === Embedded Encryption
-
-TODO
+Infinispan should optionally allow data to be stored encrypted in a cache, and allow decryption only to authorized subjects.
 
 === Embedded API
 When a DefaultCacheManager has been constructed with security enabled using either the programmatic or declarative configuration, it will return appropriate SecureCache delegates which will check the security context before invoking any operations on the underlying caches.
