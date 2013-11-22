@@ -38,7 +38,9 @@ Access to a cache manager or a cache is controlled by using a list of required p
 For finer-grained control, an authorization interceptor can be registered at the cache level which can delegate authorization to a user-defined class. Such a class will receive as parameters the identity, the type of operation and the context (cache/key/value) so that it can also base its decision on payload.
 
 === Embedded Encryption
-Infinispan should optionally allow data to be stored encrypted in a cache, and allow decryption only to authorized subjects.
+Infinispan should optionally allow data to be encrypted in the following scenarios:
+* when persisting to an external cachestore. In this case data is stored plainly in-memory, but it is encrypted/decrypted on the fly when writing/reading to/from a cache store.
+* at all times, i.e. data is stored encrypted in-memory and it is decrypted only when accessed by an authorized Subject.
 
 === Embedded API
 When a DefaultCacheManager has been constructed with security enabled using either the programmatic or declarative configuration, it will return appropriate SecureCache delegates which will check the security context before invoking any operations on the underlying caches.
@@ -52,20 +54,24 @@ public Void run() throws Exception {
 
 In addition, and for brevity, Infinispan’s DefaultCacheManager and DecoratedCache classes will be extended to support a fluent .as(Subject) method which will return decorated instances of the classes which will verify the specified identity for all operations. Great care has to be taken to avoid Subjects getting bound to threads which might be reused. To avoid this scenario, the ThreadFactory in use should create threads within a privileged block so that the AccessController context is cleared after use.
 Embedded Configuration
-There are two levels of configuration: global and per-cache. The global configuration defines 
+There are two levels of configuration: global and per-cache. The global configuration defines the following:
+
+* transport security: this will inject appropriately configured authentication and encryption protocols in the JGroups transport in a secure fashion (e.g. avoiding the use of clear-text passwords)
 
 ==== Programmatic
 
 TODO
 
 ==== Declarative
+[source,xml]
+----
 <infinispan>
    <global>
       <transport clusterName="foo">
       
       </transport>
       <security enabled="true">
-         <authorization mapper="my.package.LDAPDNtoRoleMapper" />
+         <authorization mapper="my.package.MyRoleMapper" />
       </security>
    </global>
 
@@ -83,6 +89,7 @@ TODO
       </security>
    </namedCache>
 </infinispan>
+----
 
 == Remote Protocol Security
 
