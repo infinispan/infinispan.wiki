@@ -28,22 +28,22 @@ Access to a cache manager or a cache is controlled by using a list of required p
 * ACCESS (getCache): whether a specific cache can be obtained
 * READ (get, contains): whether entries can be retrieved from the cache
 * WRITE (put, putIfAbsent, replace, remove, evict): whether data can be written/replaced/removed/evicted from the cache
-* EXEC (distexec, mapreduce): whether code execution can be run against the cache: how do we propagate identity.
+* EXEC (distexec, mapreduce): whether code execution can be run against the cache
 * LISTEN (addListener): whether listeners can be registered against a cache
-* BULK (keySet, values, entrySet): whether bulk retrieve operations can be executed.
+* BULK (keySet, values, entrySet, putAll): whether bulk retrieve operations can be executed
 * LIFECYCLE (stop): whether a cache can be stopped
 * ALL: a convenience permission which includes all of the above
+
+Some permissions might need to be combined with others in order to be useful, e.g. BULK  with READ and/or WRITE.
 
 === Embedded Security Interceptor
 For finer-grained control, an authorization interceptor can be registered at the cache level which can delegate authorization to a user-defined class. Such a class will receive as parameters the identity, the type of operation and the context (cache/key/value) so that it can also base its decision on payload.
 
 === Embedded Encryption
-Infinispan should optionally allow data to be encrypted in the following scenarios:
-* when persisting to an external cachestore. In this case data is stored plainly in-memory, but it is encrypted/decrypted on the fly when writing/reading to/from a cache store.
-* at all times, i.e. data is stored encrypted in-memory and it is decrypted only when accessed by an authorized Subject.
+Encryption of data within the grid is delegated to the application.
 
 === Embedded API
-When a DefaultCacheManager has been constructed with security enabled using either the programmatic or declarative configuration, it will return appropriate SecureCache delegates which will check the security context before invoking any operations on the underlying caches.
+When a DefaultCacheManager has been constructed with security enabled using either the programmatic or declarative configuration, it will return appropriate SecureCache delegates which will check the security context before invoking any operations on the underlying caches. A SecureCache will also make sure that applications cannot retrieve lower-level insecure objects (such as DataContainer).
 In Java, executing code with a specific identity usually means wrapping the code to be executed within a PrivilegedAction:
 
 Subject.doAs(subject, new PrivilegedExceptionAction<Void>()  {
@@ -53,7 +53,8 @@ public Void run() throws Exception {
 });
 
 In addition, and for brevity, Infinispan’s DefaultCacheManager and DecoratedCache classes will be extended to support a fluent .as(Subject) method which will return decorated instances of the classes which will verify the specified identity for all operations. Great care has to be taken to avoid Subjects getting bound to threads which might be reused. To avoid this scenario, the ThreadFactory in use should create threads within a privileged block so that the AccessController context is cleared after use.
-Embedded Configuration
+
+=== Embedded Configuration
 There are two levels of configuration: global and per-cache. The global configuration defines the following:
 
 * transport security: this will inject appropriately configured authentication and encryption protocols in the JGroups transport in a secure fashion (e.g. avoiding the use of clear-text passwords)
@@ -121,7 +122,7 @@ Once the HotRod server has obtained a Subject from the authentication sequence a
 
 REST uses the HTTP transport security features. Currently Infinispan’s restful server uses the servlet container’s authentication and authorization features in a limited fashion, by allowing a basic form of access-control. However security information obtained by the servlet container is not propagated further down the call-chain. This can be handled simply by passing such information using the API described in the previous paragraph about Embedded security.
 
-## Memcached Security
+=== Memcached Security
 
 The Memcached protocol implements security only in the context of its binary variant. As Infinispan’s Memcached module only implements the text variant, it is not currently possible to add authentication and authorization at this stage. When the binary protocol is implemented, it will need to be hooked up to the SASL framework similarly to what is done for HotRod.
 
@@ -129,7 +130,7 @@ The Memcached protocol implements security only in the context of its binary var
 
 === Cluster Authentication
 
-JGroups offers an AUTH protocol which implements a token-based approach to authentication: only nodes who provide a valid token can join a cluster. While the implementation of the AUTH protocol is quite flexible in that it allows providing a custom token validator, all of the currently provided tokens suffer from replay attack vulnerabilities. For this reason, and also to provide more flexibility and symmetry with the remote protocols, a new SASL-based token will be developed. Depending on the 
+JGroups offers an AUTH protocol which implements a token-based approach to authentication: only nodes who provide a valid token can join a cluster. While the implementation of the AUTH protocol is quite flexible in that it allows providing a custom token validator, all of the currently provided tokens suffer from replay attack vulnerabilities. For this reason, and also to provide more flexibility and symmetry with the remote protocols, a new SASL-based token will be developed. If encryption using X.509 certificates has also been enabled we should support retrieving authentication information from the certificate transparently.
 
 === Cluster Encryption
 
