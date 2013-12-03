@@ -1,4 +1,4 @@
-== UNDER CONSTRUCTION
+== ATTENTION: UNDER CONSTRUCTION
 
 This article outlines the design of event handling in Hot Rod protocol (link:https://issues.jboss.org/browse/ISPN-374[JIRA]).
  
