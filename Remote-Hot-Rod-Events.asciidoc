@@ -113,30 +113,23 @@ The following is an example of listener that just prints events received:
 
 ```
 class MyListener {
-  
-}
-@RemoteCacheEntryUpdated
-public void handleRemoteUpdate(RemoteCacheEntryUpdatedEvent e) {
-   ...
+   @RemoteCacheEntryCreated
+   @RemoteCacheEntryModified
+   @RemoteCacheEntryUpdated
+   public void handleRemoteUpdate(RemoteCacheEntryEvent e) {
+      System.out.println(e)
+   }
 }
 
 ```
 
 ==== Custom event contents
 
-As mentioned earlier, the contents of the remote events can optionally be customized in order to provide further information on top of what the default events provide, or viceversa, provide even less information. For example, clients might want to receive value information as well key information along with the events, or some clients might not want to receive any key information at all.
+As mentioned earlier, the contents of the remote events can optionally be customized in order to provide further information on top of what the default events provide, or vice versa, provide even less information. For example, clients might want to receive value information as well key information along with the events, or some clients might not want to receive any key information at all.
 
+These customizations happen server side (explained in <<_server_converter, Server Converter section>>), but on the client side, call backs must take this into account and they need to be able to extract the information in the same format the server-side converter generated it.
 
-
-
-
-and the information that each event contains. This is because there's a cost in terms of network bandwidth and optional ACK'ing for each of the events sent to the clients, so we should be careful selecting the events that are of most interest to the remote clients, and provide just enough information for the event to be relevant.
-
-With this in mind, the three events that Hot Rod remote eventing should support are cache entry created, cache entry update and cache entry removed. 
-
-For bandwidth reasons, remote events will contains as little information as possible. So, this means that for cache entry updated events, the value associated with the key will never be shipped back to clients. Remote client listener implementations are free to request the value part to the server using the `get` or `getWithVersion` methods available in the RemoteCache interface.
-
-
+TODO...
 
 === 
 
