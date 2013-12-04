@@ -113,7 +113,7 @@ class MyListener {
    @RemoteCacheEntryCreated
    @RemoteCacheEntryModified
    @RemoteCacheEntryUpdated
-   public void handleRemoteUpdate(RemoteCacheEntryEvent e) {
+   public void handleRemoteEvent(RemoteCacheEntryEvent e) {
       System.out.println(e)
    }
 }
@@ -136,7 +136,7 @@ class RemoteCacheEntryCustomEvent<K> implements RemoteCacheEntryEvent<K> {
 ```
 class MyListener {
    @RemoteCacheEntryCustomEvent
-   public void handleRemoteUpdate(RemoteCacheEntryCustomEvent e) {
+   public void handleRemoteEvent(RemoteCacheEntryCustomEvent e) {
       // Parse byte array provided by e.getEventData() and act accordingly
       System.out.println(e)
    }
