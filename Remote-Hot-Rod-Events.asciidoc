@@ -130,7 +130,7 @@ When a remote cache entry has been updated, the version of that remote cache ent
 
 ===== Remote Cache Entry Removed event
 
-Indicates that a remote cache entry has been removed from the server(s). Cache entry removals as a result of expirations are not included. For invalidated caches, invalidation messages sent around are considered cache removals, and hence they would emit events.
+Indicates that a remote cache entry has been removed from the server(s). Cache entry removals as a result of expirations are not included. For invalidated caches, invalidation messages sent around are considered cache removals, and hence they would emit events. No cache removed events will be sent for removals happening as a result of the cache being cleared.
 
 ===== Unmarshalling event keys
 
@@ -141,10 +141,6 @@ If Hot Rod clients use some kind of marshalling mechanism to convert typed key o
 As mentioned earlier, the contents of the remote events can optionally be customized in order to provide further information on top of what the default events provide, or vice versa, provide even less information. For example, clients might want to receive value information as well key information along with the events, or some clients might not want to receive any key information at all.
 
 These customizations happen server side (explained in <<_server_converter, Server Converter section>>), but on the client side, call backs must take this into account and they need to be able to extract the information in the same format the server-side converter generated it.
-
-=== Post-events only
-
-...
 
 ```
 class RemoteCacheEntryCustomEvent<K> implements RemoteCacheEntryEvent<K> {
@@ -257,11 +253,19 @@ interface RemoteConverter {
 
 Implementors of the converter need to provide implementations for how the event's data should be formatted. The Hot Rod server will take the payload provided by the callbacks and send it as is, providing a flag that allows clients to know that the payload is custom.
 
+=== Post-events only
+
+Infinispan embedded/library mode produces pre and post events. In the case of remote events, only post events will be fired. So, the event will always be fired after the event has been executed against the cache. 
+
 === Tracking event ACKs
 
-Servers track events fired to clients that have not been ACK'd in order to guarantee delivery. However, it's not practical that a server needs to track all events for a key `K` in a cache `C` which have not been ACK'd. In other words, servers are interested in making sure that the last event for key `K` is ACK'd. Doing this helps reduce the server memory consumption used to track event ACKs and avoids overloading reconnected clients with the notifications they might have missed while disconnected.
+Servers track events fired to clients that have not been `ACK`d in order to guarantee delivery. When `ACK`ing is required servers will track all events for keys up to certain limit by default. 
 
-If client does not reconnect after a long period of time, events for all registered listener IDs will be garbage collected.
+In order to avoid overloading the server(s), clients disconnecting in an orderly manner should remove their listener registrations. By doing this, server(s) can stop tracking events' `ACK`s.
+
+Optionally, server's will be configurable with an option that allows only the latest event for a particular key `K` to be ACK'd. In other words, with this option, servers will only make sure that the last event for key `K` is ACK'd. Doing this helps reduce the server memory consumption used to track event ACKs and avoids overloading reconnected clients with the notifications they might have missed while disconnected abruptly. This option is particularly useful for near-cache like use cases.
+
+If client close abruptly and they do not reconnect after a long period of time, events for all registered listener IDs will be garbage collected.
 
 === Determining server to fire events
 
@@ -277,13 +281,23 @@ This section focused on what happens when certain components fail.
 
 If a client fails, the server will keep track the notifications for a while in case the client reconnects. If after certain time the client is still not there, it will remove all information about the client and the events it needs to receive.
 
-=== Server failure 
+=== Server failure
 
-If a server fails, there's a risk that notifications for keys for which this server is primary owner before failure are not sent to clients. This would have a negative impact for clients that need events to be `ACK`d. For example, it could lead to clients storing stale data in a near-cache use case for remote events. 
+Server failures or topology changes where node leaves requires dealing with two important data problems:
 
-One way to solve this issue would be by enabling Hot Rod clients to receive callbacks when there's a topology change and make a decision, based on their use case, on what to do with potentially unreceived notifications. In the case of near-caches, clients could react to topology changes where servers stopped/failed by clearing the near cache.
+===== Listener registrations
 
-Another potential way to solve this issue would be for one of the non-primary key owners to keep a backup of non-ACKd events. This would require to maintain consistency of the non-ACKd events between multiple nodes, and if a node goes down, resend then events to clients. This would be complex to maintain.
+Clustered listener registration data should survive node failures. This data will probably be configured to be replicated totally replicated. The important part of clustered listener registrations is having a connection open to the client with a given source ID. If the connection is not yet open, events need to be buffered to avoid having a client miss events. Unless `ACK`ing is enabled, this buffered events will be sent best effort.
+
+==== Non-`ACK`d events
+
+Information on non-`ACK`d events will need to be distributed in the cluster in order to guarantee that if a client registers to receive all events for a given cache, it can receive them even if a server fails.
+
+An important edge case to deal with here is making sure that if a cache operation succeeds, the event eventually gets sent even if the server that owns the key fails before the information about the non-ACK'd event has been clustered. To deal with this edge case, non-owners will need to maintain information of non-ACK'd events. This way, other nodes can replay events to clients in the presence of failures. 
+
+For ACK'd events, Hot Rod servers does not guarantee an event is sent once and only once. In the presence of failures, an event might be sent multiple times, until the event has been `ACK`d by the client. Under normal, stable cluster conditions, remote listeners should expect each event to be received once.
+
+Handling failure in this manner guarantees that for clients that require `ACK`ing, all events for committed cache entries will be received by clients, even in the presence of failures.
 
 == Protocol enhancement details
 
