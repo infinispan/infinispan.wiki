@@ -1,5 +1,3 @@
-== ATTENTION: UNDER CONSTRUCTION
-
 This article outlines the design of event handling in Hot Rod protocol (link:https://issues.jboss.org/browse/ISPN-374[JIRA]).
  
 The idea is that Hot Rod servers should be able to notify remote clients of events such as cache entry created, cache entry modified, or cache entry deleted. Clients would opt in to listen to these events to avoid swamping all connected clients. It assumes that clients are able to maintain persistent connections to the servers.
@@ -286,7 +284,9 @@ Another potential way to solve this issue would be for one of the non-primary ke
 == Protocol enhancement details
 
 .Add remote listener operation
- | Req [version=0x13, opcode=0x1B] | listener id [bytearray] | source id [bytearray] | ack [byte] | has filter [byte] | filter id [string, if has filter] | has converter [byte] | converterId [string, if has converter]
+ | Req [version=0x13, opcode=0x1B] | listener id [bytearray] | source id [bytearray] | ack [byte] 
+     | has filter [byte] | filter id [string, if has filter] 
+     | has converter [byte] | converterId [string, if has converter]
 
 .Remove remote listener operation
  | Req [version=0x13, opcode=0x1D] | listener id [bytearray]
