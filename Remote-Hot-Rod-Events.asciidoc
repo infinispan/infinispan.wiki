@@ -118,29 +118,33 @@ class MyListener {
 
 ```
 
-===== Unmarshalling event keys
-
-If Hot Rod clients use some kind of marshalling mechanism to convert typed key objects to byte arrays, when default events are received from the server, the keys will be unmarshalled and passed in the client callback. Clients are not required to maintain referential equality between keys passed in to the remote cache and the keys that are received in the client callbacks.
-
-### Remote Cache Entry Created event
+===== Remote Cache Entry Created event
 
 When a remote cache entry has been created, the version of that remote cache entry will be received by the client in the event notification. This is useful for scenarios where Hot Rod clients users want to do conditional replace/remove operations using the latest version of the data that they've received via a remote cache entry created event.
 
-### Remote Cache Entry Updated event
+===== Remote Cache Entry Updated event
 
 At the time of writing, Infinispan embedded mode fires cache entry modified notifications even when cache entries are created for the first time and when the cache entry is removed. This won't be the case for remote listener. When a cache entry update event is received, it really does mean than an existing cache entry has been updated, as opposed to be created for the first time or removed.
 
 When a remote cache entry has been updated, the version of that remote cache entry will be received by the client in the event notification. This is useful for scenarios where Hot Rod clients users want to do conditional replace/remove operations using the latest version of the data that they've received via a remote cache entry updated event.
 
-==== Remote Cache Entry Removed event
+===== Remote Cache Entry Removed event
 
-Indicates that a remote cache entry has been removed from the server(s). Cache entry removals as a result of expirations are not included.
+Indicates that a remote cache entry has been removed from the server(s). Cache entry removals as a result of expirations are not included. For invalidated caches, invalidation messages sent around are considered cache removals, and hence they would emit events.
+
+===== Unmarshalling event keys
+
+If Hot Rod clients use some kind of marshalling mechanism to convert typed key objects to byte arrays, when default events are received from the server, the keys will be unmarshalled and passed in the client callback. Clients are not required to maintain referential equality between keys passed in to the remote cache and the keys that are received in the client callbacks.
 
 ==== Custom event contents
 
 As mentioned earlier, the contents of the remote events can optionally be customized in order to provide further information on top of what the default events provide, or vice versa, provide even less information. For example, clients might want to receive value information as well key information along with the events, or some clients might not want to receive any key information at all.
 
 These customizations happen server side (explained in <<_server_converter, Server Converter section>>), but on the client side, call backs must take this into account and they need to be able to extract the information in the same format the server-side converter generated it.
+
+=== Post-events only
+
+...
 
 ```
 class RemoteCacheEntryCustomEvent<K> implements RemoteCacheEntryEvent<K> {
