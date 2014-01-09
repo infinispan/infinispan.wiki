@@ -93,6 +93,9 @@ The sequence diagram below describes how we plan to implement listeners.
 ###Filter housekeeping
 If a node crashes, then the filters originated from that node are removed from the list (assuming the filter is not in use by listeners registered on other nodes). This can be implemented using a ViewChangeListener.
 
+###Handling topology changes
+Cluster registration information should be propagated as part of the state transfer, for new joining nodes. This would be an additional step in the state transfer process, together with the memory state and the persistent state. Other functionality might need to transfer state as well (e.g. remote listeners to transfer the remote listener information) so we might want to make this a pluggable mechanism.
+
 #Related
 JIRA: [ISPN-3355] (https://issues.jboss.org/browse/ISPN-3355)
 A relevant [discussion](http://markmail.org/thread/qanjofgmpyvdjnmg) on the mailing list is (even though interlaced with the partitioning one).
