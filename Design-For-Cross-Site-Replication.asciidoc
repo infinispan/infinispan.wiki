@@ -1,4 +1,4 @@
-== Requirements
+== Requirements 
 After an link:https://community.jboss.org/docs/DOC-17546[initial round of discussions] it was agreed that, in the first iteration, Infinispan will only support  geographic data partitioning with fail-over.
 The diagram below shows a typical example of application  covered by these requirements:
 
