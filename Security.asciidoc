@@ -80,6 +80,7 @@ config
             .role("reader")
             .role("writer")
             .role("supervisor");
+----
 ==== Declarative
 [source,xml]
 ----
