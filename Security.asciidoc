@@ -30,11 +30,10 @@ Access to a cache manager or a cache is controlled by using a list of required p
 * WRITE (put, putIfAbsent, replace, remove, evict): whether data can be written/replaced/removed/evicted from the cache
 * EXEC (distexec, mapreduce): whether code execution can be run against the cache
 * LISTEN (addListener): whether listeners can be registered against a cache
-* BULK (keySet, values, entrySet, putAll): whether bulk retrieve operations can be executed
+* BULK_READ (keySet, values, entrySet): whether bulk retrieve operations can be executed
+* BULK_WRITE (clear): whether bulk write operations can be executed
 * LIFECYCLE (stop): whether a cache can be stopped
 * ALL: a convenience permission which includes all of the above
-
-Some permissions might need to be combined with others in order to be useful, e.g. BULK  with READ and/or WRITE.
 
 === Embedded Security Interceptor
 For finer-grained control, an authorization interceptor can be registered at the cache level which can delegate authorization to a user-defined class. Such a class will receive as parameters the identity, the type of operation and the context (cache/key/value) so that it can also base its decision on payload.
@@ -52,7 +51,7 @@ public Void run() throws Exception {
 }
 });
 
-In addition, and for brevity, Infinispan’s DefaultCacheManager and DecoratedCache classes will be extended to support a fluent .as(Subject) method which will return decorated instances of the classes which will verify the specified identity for all operations. Great care has to be taken to avoid Subjects getting bound to threads which might be reused. To avoid this scenario, the ThreadFactory in use should create threads within a privileged block so that the AccessController context is cleared after use.
+Great care has to be taken to avoid Subjects getting bound to threads which might be reused. To avoid this scenario, the ThreadFactory in use should create threads within a privileged block so that the AccessController context is cleared after use.
 
 === Embedded Configuration
 There are two levels of configuration: global and per-cache. The global configuration defines the following:
@@ -60,9 +59,27 @@ There are two levels of configuration: global and per-cache. The global configur
 * transport security: this will inject appropriately configured authentication and encryption protocols in the JGroups transport in a secure fashion (e.g. avoiding the use of clear-text passwords)
 
 ==== Programmatic
-
-TODO
-
+[source,java]
+----
+GlobalConfigurationBuilder global = new GlobalConfigurationBuilder();
+global
+    .security()
+        .authorization()
+            .principalRoleMapper(new IdentityRoleMapper())
+            .role("admin").permission(CachePermission.ALL)
+            .role("reader").permission(CachePermission.READ)
+            .role("writer").permission(CachePermission.WRITE)
+            .role("supervisor").permission(CachePermission.READ).permission(CachePermission.WRITE)
+                .permission(CachePermission.EXEC).permission(CachePermission.BULK);
+ConfigurationBuilder config = new ConfigurationBuilder();
+config
+    .security()
+        .enable()
+        .authorization()
+            .role("admin")
+            .role("reader")
+            .role("writer")
+            .role("supervisor");
 ==== Declarative
 [source,xml]
 ----
@@ -72,7 +89,12 @@ TODO
       
       </transport>
       <security enabled="true">
-         <authorization mapper="my.package.MyRoleMapper" />
+         <authorization mapper="my.package.MyRoleMapper">
+            <role name="admin" permissions="ALL" />
+            <role name="reader" permission="READ" />
+            <role name="writer" permission="WRITE" />
+            <role name="supervisor" permission="READ WRITE EXEC BULK"/>
+         </authorization>
       </security>
    </global>
 
@@ -82,10 +104,10 @@ TODO
    <namedCache name="secured">
       <security enabled="true">
          <authorization>
-            <role name="admin" permissions="ALL" />
-            <role name="reader" permission="READ" />
-            <role name="writer" permission="WRITE" />
-            <role name="supervisor" permission="READ WRITE EXEC BULK"/>
+             <role name="admin"/>
+             <role name="reader"/>
+             <role name="writer"/>
+             <role name="supervisor"/>
          </authorization>
       </security>
    </namedCache>
