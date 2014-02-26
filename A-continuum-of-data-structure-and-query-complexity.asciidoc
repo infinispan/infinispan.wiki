@@ -5,7 +5,7 @@
 This essay is a discussion on the various data structure complexities,
 and how to implement various queries on top of them.
 
-## A continuum of data complexity
+## A continuum of data structure complexity
 
 Data as *blob* is the simplest form.
 Being opaque, the datastore cannot do much about it.
