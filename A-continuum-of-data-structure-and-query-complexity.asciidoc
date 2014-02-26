@@ -1,5 +1,3 @@
-= A continuum of data structure and query complexity
-Emmanuel Bernard
 :linkcss!:
 :source-highlighter: highlightjs
 :toc:
