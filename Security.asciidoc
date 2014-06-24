@@ -103,7 +103,7 @@ config
    </default>
 
    <namedCache name="secured">
-      <security>
+      <security enabled="true">
          <authorization>
              <roles name="admin reader writer supervisor"/>
          </authorization>
