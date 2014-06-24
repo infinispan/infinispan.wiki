@@ -89,12 +89,12 @@ config
       <transport clusterName="foo">
       
       </transport>
-      <security enabled="true">
+      <security>
          <authorization mapper="my.package.MyRoleMapper">
             <role name="admin" permissions="ALL" />
-            <role name="reader" permission="READ" />
-            <role name="writer" permission="WRITE" />
-            <role name="supervisor" permission="READ WRITE EXEC BULK"/>
+            <role name="reader" permissions="READ" />
+            <role name="writer" permissions="WRITE" />
+            <role name="supervisor" permissions="READ WRITE EXEC BULK"/>
          </authorization>
       </security>
    </global>
@@ -103,12 +103,9 @@ config
    </default>
 
    <namedCache name="secured">
-      <security enabled="true">
+      <security>
          <authorization>
-             <role name="admin"/>
-             <role name="reader"/>
-             <role name="writer"/>
-             <role name="supervisor"/>
+             <roles name="admin reader writer supervisor"/>
          </authorization>
       </security>
    </namedCache>
