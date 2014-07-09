@@ -52,7 +52,7 @@ Notes/Comments:
 
 * it supports a multiple site-master in cross-site replication
 * during stable state, the receiver site-master does not keep any special state. Its job is only to forward the commands to the correct nodes (when possible) or broadcast them.
-* in order to support concurrent state transfer and processing incoming requests, each LON node keeps a collection of keys updated by incoming requests in order to discard the state transfer for that key, if the state transfer is delivered after the request.
+* in order to support concurrent state transfer and processing incoming requests, each NYC node keeps a collection of keys updated by incoming requests in order to discard the state transfer for that key, if the state transfer is delivered after the request.
 
 Algorithm:
 
