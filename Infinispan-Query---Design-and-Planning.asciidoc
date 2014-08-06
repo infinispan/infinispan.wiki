@@ -1,20 +1,4 @@
-== Index Re-build
 
-link:https://issues.jboss.org/browse/ISPN-1440[ISPN-1440]
-
-We need to be able to rebuild the index from the data. Hibernate Search has the notion of a MassIndexer which iterates on all entries in the database feeding them in parallel streams to the IndexWriter.
- 
-To build an equivalent feature in Infinispan we need:
-
-. Be able to iterate all values in the container
-.. Check if we can rely on the semantics of java.util.concurrent.ConcurrentHashMap#keySet() : as long as we can indeed guarantee to iterate on all entries at the time we started with the iteration, we should be fine: there is not need for a consistent read as subsequent changes would be enqueued by the event listener.
-. Be able to iterate all values in the CacheLoader efficiently
-.. We need to load all values from the CacheLoader efficiently: https://issues.jboss.org/browse/ISPN-2037
-.. To get best performance during Lucene index writing we could feed the writer with values from multiple threads; hence the CacheLoader should allow to plug in a threadsafe data collector.
-.. Mailing List thread: http://lists.jboss.org/pipermail/infinispan-dev/2012-May/010634.html
-.. CacheLoaders design: https://community.jboss.org/docs/DOC-17867
-. A MassIndexer implementation using the above two methods to feed an IndexWriter using the streaming API on the IndexManager new to latest Hibernate Search.
- 
 === Introducing the main problem with Lucene: limited to a unique writer
 To apply any change to a Lucene index, it must happen by a single IndexWriter index which owns an exclusive lock on the index.
  
