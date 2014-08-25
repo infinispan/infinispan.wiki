@@ -68,7 +68,7 @@ Algorithm:
 ** Simultaneously, each LON primary owner node starts iterating over all keys (in-memory and in persistence) and sends them, splitting them in chunks using +XsStatePushCommand+ (similar to +StateResponseCommand+).
 * Each node in NYC applies the corresponding state.
 * When a LON node finishes the sending of state, it notifies the XSTC (coordinator).
-* Finally, when all LON nodes has finished, the NYC site can start processing local requests.
+* Finally, when all LON nodes have finished, the NYC site can start processing local requests.
 
 ==== Cross-Site state transfer for transactional cache (two phases)
 
