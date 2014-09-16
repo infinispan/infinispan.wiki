@@ -21,11 +21,25 @@ The `LockLatch` is a latch that notifies when the command can be processed and n
 * `boolean isReady()`: returns `true` when it likely to acquire the `Lock` uncontented.
 * `void release()`: when it is done with its work. This will notify queued command and they are processed if ready.
 
+When the command is ready, it is sent to the executor service to be processed.
+
 ## How handling is made?
 
 ### Read Command
 
 No changes are made. When a read command is delivered, it is processed directly in the JGroups thread.
 
-### Non-Transactional Write Command
+### Non-Transactional Cache
+
+We have two types of write commands: the ones delivered by the primary owner, which has the goal to lock the key and send the update to the backup owners; and the ones delivered by the backup owner. Since the later ones does not block (i.e. they don't need an external event), they are processed immediately in the JGroups threads. 
+
+The commands delivered by the primary owner requires a little more work since they communicate with the backup owners synchronously. Also, they need to acquire the lock on the key. For these reason, they are sent to the `RemoteLockOrderManager` to be ordered.
+
+**Update: 16/09**
+Needs to be implemented for the `PutMapCommand` and the `ClearCommand`.
+
+### Transactional Cache
+
+**Update: 16/09**
+Not implemented yet... (TODO)
 
