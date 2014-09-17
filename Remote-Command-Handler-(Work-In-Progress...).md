@@ -35,6 +35,9 @@ We have two types of write commands: the ones delivered by the primary owner, wh
 
 The commands delivered by the primary owner requires a little more work since they communicate with the backup owners synchronously. Also, they need to acquire the lock on the key. For these reason, they are sent to the `RemoteLockOrderManager` to be ordered.
 
+**State Transfer**
+No changes needed neither special code. If the command if processed in the wrong topology id, an exception is thrown and the command is retried. The `LockLatch` and the `Lock` are release anyway.
+
 **Update: 16/09**
 Needs to be implemented for the `PutMapCommand` and the `ClearCommand`.
 
@@ -43,3 +46,10 @@ Needs to be implemented for the `PutMapCommand` and the `ClearCommand`.
 **Update: 16/09**
 Not implemented yet... (TODO)
 
+#### Pessimist Caches
+
+In pessimistic caches, the algorithm should handle the following commands:
+
+* `LockControlCommnad` 
+* `PrepareCommand`
+* `RollbackCommand`
