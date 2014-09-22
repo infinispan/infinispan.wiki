@@ -77,3 +77,17 @@ Also, it would be good to merge the total order executor service with the remote
 If the remote executor service queue is not large enough to process all the "blocking" commands, it can hit the same problem again. The algorithm assumes that "blocking" commands are processed in remote executor service and the remaining in JGroups executor service.
 
 An idea to solve this, is the executor service to expose their internal state (running threads and queue occupation). This way, it would make it possible to the algorithm to queue a bit longer the commands in order to prevent an overload of the executor service.
+
+## L1 invalidation deadlock
+
+When L1 is enabled, each update (or transaction) will generate an invalidation message to invalidate the L1 cache in non-owners. 
+
+**non transactional caches**
+It has at least 3 messages to be processed in the same pool. The message sent to the primary owner to lock generates an invalidation message and a message to the backup owners. At the same time, the backup owners generate another invalidation message. when the invalidation is synchronous, the executor service may be full with threads awaiting the ACK from invalidation (or from the backup owners) and no threads are available to process other requests.
+
+**transactional caches**
+The commit generates an invalidation message. If the executor service is full, the same problem as described above can occur.
+
+## State Transfer Forwarding
+
+This problem happens only with transactional caches. When a topology changes, the nodes involved in the transaction will forward the command (prepare and commit) for the new owners. Since the forward commands are processed in the same executor service and the "non-forward" commands, it can happen the executor service to be full.
