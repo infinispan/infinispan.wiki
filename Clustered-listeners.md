@@ -79,7 +79,7 @@ The cluster listener does not guarantee that an event is sent once and only once
 
 ##Internals
 The sequence diagram below describes how we plan to implement listeners. 
-![Generated with Astah community](https://drive.google.com/uc?export=download&id=0B8eNtpasDiFTS21OWlg1LVpwVVk)
+![Generated with Astah community](https://drive.google.com/file/d/0BxcaF25kN7fxZm5WTlNuU1I3VWc/edit?usp=sharing)
 * 1.1: the filter attached to the listener is broadcasted to all the nodes in the cluster. Each node holds a structure Filter -> {Node1, NodeX} mapping the set of nodes interested in events matching the given filter
 * 1.1.1.checkFilterAlreadyRegistered is a potential optimization for the case in which the same filter is used by multiple listeners within the cluster
 * 2: for each write request, the the registered filters are invoked and the corresponding remote listener(s) are notified
