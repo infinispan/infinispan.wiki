@@ -77,4 +77,5 @@ if the key is not affected by the state transfer (i.e. the ownership didn't chan
 The command is processed normally and the originator takes the replies and return the value different from `null` (if any).
 
 **Why?**
+
 First, the operation does not dependent on the state of the data. Second, the old owners will return the current value when the operation is deliver and the new owner can return `null` or the current value (if it was already received from state transfer).
