@@ -13,26 +13,37 @@ A non-transactional local cache behaves very much like a ConcurrentHashMap:
 
 Multi-key operations like putAll and clear also behave atomically: they lock their keys one-by-one, so it's possible to have concurrent operations, but we can find an ordering that applies all the modifications in a single step.
 
-### Cache store
+### Cache stores
 
-If a cache store is attached and passivation is disabled, every cache write will also cause a write to the store.
+If a cache store is attached and passivation is disabled, every cache write will also cause a write to the store. If the write to the store fails (e.g. because there is no more space on the disk), the user will see an exception and the cache will not store the value in memory either.
 
-If the write to the store fails (e.g. because there is no more space on the disk), the user will see an exception but the cache will still store the value in memory. The value will be lost if the key is eventually evicted.
+If passivation is enabled, cache entries are written to the store only when they are passivated - which could be when another entry is read (i.e. activated). If write-behind is disabled, a get operation could fail because of a passivation error, but already written data will not be removed.
 
-If write-behind is enabled, writes are asynchronous and there is no feedback on whether writes succeed or fail. The asynchronous writer ensures that cache reads see the in-flight values. On stop, the cache waits for a limited amount of time for the asynchronous writes to be persisted (`transaction.cacheStopTimeout()`).
+If write-behind is enabled, writes are asynchronous and there is no feedback on whether writes succeed or fail. The asynchronous writer ensures that cache reads see the in-flight values, but if there is a write failure the in-memory state can get out of sync with the store. On stop, the cache waits for a limited amount of time for the asynchronous writes to be persisted (`transaction.cacheStopTimeout()`).
 
-On restart, all the entries that were successfully persisted are available (regardless of the preload setting).
+On restart, assuming the store was not corrupted (e.g. because of faulty hardware), all the entries that were successfully persisted are available (regardless of the preload setting).
+
+Multiple stores: when more than one store is configured for the cache, the stores are updated serially on the application thread. If one of the stores fails, the operation fails and the previous writes are _not_ rolled back. If write-behind is enabled, the stores are updated in parallel; write failures are not reported and they do not affect other writes.
 
 ## Transactional
 
-Same as a non-transactional local cache, with two additional guarantees:
+A transactional cache offers about the same as a non-transactional local cache, with two changes:
 
 * Writes in the same transaction all become visible at once
 * With repeatable-read isolation, multiple reads of the same key in a transaction will all see the same value.
 
-Notably, transactional caches do not offer snapshot isolation: if a transaction T1 writes K1=v1 and K2=v2, a concurrent transaction T2 may see both K1 and K2, only K1, only K2, or neither.
+Notably, transactional caches do not offer snapshot isolation: if a transaction T1 writes K1 and K2, an overlapping transaction T2 may see both K1 and K2, only K1, only K2, or neither.
 
+### Cache stores
 
+Interaction with the cache stores happens outside the XA transaction. A store read failure is always propagated directly to the user, but the effect of store write failures depends on the transaction configuration:
+
+* With `NON_XA` and `BATCH` modes (equivalent to `useSynchronization = true` in the programmatic configuration), the in-memory updates are rolled back, but the user doesn't get an exception.
+* With `NON_DURABLE_XA` and `FULL_XA` (`useSynchronization = false`), the user gets an exception and the in-memory updates are rolled back.
+
+With any configuration, if a transaction writes to more than one key (or to the same key in more than one store), previous writes to the store _will not_ be rolled back.
+
+TODO The transaction manager should record transactions that fail during the commit phase, but I'm not sure if/how it is possible to inspect and re-run those transactions.
 
 # Invalidation mode
 
