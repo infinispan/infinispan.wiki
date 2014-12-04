@@ -1,0 +1,47 @@
+# Local mode
+
+## Non-transactional
+
+A non-transactional local cache behaves very much like a ConcurrentHashMap:
+
+* Operations happen instantaneously at some point between the user-visible start and finish time
+* Overlapping operations can happen in any order.
+* An operation that happens-after a write operation sees the updated value (or a newer one)
+* An operation that happens-after a get operation sees the same value (or a newer one)
+* Happens-after has the same meaning as in the JMM.
+* Overlapping operations (those for which there is no happens-before relation) can happen in any order.
+
+Multi-key operations like putAll and clear also behave atomically: they lock their keys one-by-one, so it's possible to have concurrent operations, but we can find an ordering that applies all the modifications in a single step.
+
+### Cache store
+
+If a cache store is attached and passivation is disabled, every cache write will also cause a write to the store.
+
+If the write to the store fails (e.g. because there is no more space on the disk), the user will see an exception but the cache will still store the value in memory. The value will be lost if the key is eventually evicted.
+
+If write-behind is enabled, writes are asynchronous and there is no feedback on whether writes succeed or fail. The asynchronous writer ensures that cache reads see the in-flight values. On stop, the cache waits for a limited amount of time for the asynchronous writes to be persisted (`transaction.cacheStopTimeout()`).
+
+On restart, all the entries that were successfully persisted are available (regardless of the preload setting).
+
+## Transactional
+
+Same as a non-transactional local cache, with two additional guarantees:
+
+* Writes in the same transaction all become visible at once
+* With repeatable-read isolation, multiple reads of the same key in a transaction will all see the same value.
+
+Notably, transactional caches do not offer snapshot isolation: if a transaction T1 writes K1=v1 and K2=v2, a concurrent transaction T2 may see both K1 and K2, only K1, only K2, or neither.
+
+
+
+# Invalidation mode
+
+TODO
+
+# Distributed mode
+
+TODO
+
+# Replicated mode
+
+TODO
