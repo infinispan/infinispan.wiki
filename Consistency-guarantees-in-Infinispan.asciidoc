@@ -2,56 +2,170 @@
 
 ## Non-transactional
 
-A non-transactional local cache behaves very much like a ConcurrentHashMap:
+A non-transactional local cache behaves very much like a `java.util.ConcurrentHashMap`:
 
-* Operations happen instantaneously at some point between the user-visible start and finish time
+* Operations happen instantaneously at some point between the user-visible start and
+finish time. The finish time for async operations (e.g. putAsync) is the moment
+`future.isDone()` is true.
 * Overlapping operations can happen in any order.
-* An operation that happens-after a write operation sees the updated value (or a newer one)
+* An operation that happens-after a write operation sees the updated value (or a newer
+one)
 * An operation that happens-after a get operation sees the same value (or a newer one)
 * Happens-after has the same meaning as in the JMM.
-* Overlapping operations (those for which there is no happens-before relation) can happen in any order.
+* Overlapping operations (those for which there is no happens-before relation) can
+happen in any order.
 
-Multi-key operations like putAll and clear also behave atomically: they lock their keys one-by-one, so it's possible to have concurrent operations, but we can find an ordering that applies all the modifications in a single step.
+Multi-key operations like putAll and clear also behave atomically: they lock their keys
+one-by-one, so it's possible to have concurrent operations, but we can find an ordering
+that applies all the modifications in a single step.
 
 ### Cache stores
 
-If a cache store is attached and passivation is disabled, every cache write will also cause a write to the store. If the write to the store fails (e.g. because there is no more space on the disk), the user will see an exception and the cache will not store the value in memory either.
+If a cache store is attached and passivation is disabled, every cache write will also
+cause a write to the store.
+If the write to the store fails (e.g. because there is no more space on the disk), the
+user will see an exception and the cache will not store the value in memory either.
 
-If passivation is enabled, cache entries are written to the store only when they are passivated - which could be when another entry is read (i.e. activated). If write-behind is disabled, a get operation could fail because of a passivation error, but already written data will not be removed.
+If passivation is enabled, cache entries are written to the store only when they are
+passivated - which could be when another entry is read (i.e. activated).
+If write-behind is disabled, a get operation could fail because of a passivation error,
+but already written data will not be removed.
 
-If write-behind is enabled, writes are asynchronous and there is no feedback on whether writes succeed or fail. The asynchronous writer ensures that cache reads see the in-flight values, but if there is a write failure the in-memory state can get out of sync with the store. On stop, the cache waits for a limited amount of time for the asynchronous writes to be persisted (`transaction.cacheStopTimeout()`).
+If write-behind is enabled, writes are asynchronous and there is no feedback on whether
+writes succeed or fail.
+The asynchronous writer ensures that cache reads see the in-flight values, but if there
+is a write failure the in-memory state can get out of sync with the store.
+On stop, the cache waits for a limited amount of time for the asynchronous writes to be
+persisted (`transaction.cacheStopTimeout()`).
 
-On restart, assuming the store was not corrupted (e.g. because of faulty hardware), all the entries that were successfully persisted are available (regardless of the preload setting).
+On restart, assuming the store was not corrupted (e.g. because of faulty hardware), all
+the entries that were successfully persisted are available (regardless of the preload
+setting).
 
-Multiple stores: when more than one store is configured for the cache, the stores are updated serially on the application thread. If one of the stores fails, the operation fails and the previous writes are _not_ rolled back. If write-behind is enabled, the stores are updated in parallel; write failures are not reported and they do not affect other writes.
+Multiple stores: when more than one store is configured for the cache, the stores are
+updated serially on the application thread.
+If one of the stores fails, the operation fails and the previous writes are _not_ rolled
+back.
+If write-behind is enabled, the
+stores are updated in parallel; write failures are not reported and they do not affect
+other writes.
+
 
 ## Transactional
 
-A transactional cache offers about the same as a non-transactional local cache, with two changes:
+A transactional cache offers about the same as a non-transactional local cache, with two
+changes:
 
 * Writes in the same transaction all become visible at once
-* With repeatable-read isolation, multiple reads of the same key in a transaction will all see the same value.
+* With repeatable-read isolation, multiple reads of the same key in a transaction will
+all see the same value.
 
-Notably, transactional caches do not offer snapshot isolation: if a transaction T1 writes K1 and K2, an overlapping transaction T2 may see both K1 and K2, only K1, only K2, or neither.
+Notably, transactional caches do not offer snapshot isolation or
+link:http://www.bailis.org/papers/ramp-sigmod2014.pdf[atomic read visibility]
+: if a transaction T1 writes K1 and K2, an overlapping transaction T2 may see both K1
+and K2, only K1, only K2, or neither.
+
+Serializability can be obtained with pessimistic transactions by locking all the keys
+read by the transaction at the beginning. However, all transactions have to lock their
+keys in the same order, otherwise they will cause a deadlock. Note that
+`cache.lock(k1, k2)` is equivalent to `cache.lock(k1); cache.lock(k2)`: it doesn't
+lock the keys in parallel, and order matters.
 
 ### Cache stores
 
-Interaction with the cache stores happens outside the XA transaction. A store read failure is always propagated directly to the user, but the effect of store write failures depends on the transaction configuration:
+Interaction with the cache stores happens outside the XA transaction. A store read
+failure is always propagated directly to the user, but the effect of store write
+failures depends on the transaction configuration:
 
-* With `NON_XA` and `BATCH` modes (equivalent to `useSynchronization = true` in the programmatic configuration), the in-memory updates are rolled back, but the user doesn't get an exception.
-* With `NON_DURABLE_XA` and `FULL_XA` (`useSynchronization = false`), the user gets an exception and the in-memory updates are rolled back.
+* With `NON_XA` and `BATCH` modes (equivalent to `useSynchronization = true` in the
+programmatic configuration), the in-memory updates are rolled back, but the user doesn't
+get an exception.
+* With `NON_DURABLE_XA` and `FULL_XA` (`useSynchronization = false`), the user gets an
+exception and the in-memory updates are rolled back.
 
-With any configuration, if a transaction writes to more than one key (or to the same key in more than one store), previous writes to the store _will not_ be rolled back.
+With any configuration, if a transaction writes to more than one key (or to the same key
+in more than one store), previous writes to the store _will not_ be rolled back.
 
-TODO The transaction manager should record transactions that fail during the commit phase, but I'm not sure if/how it is possible to inspect and re-run those transactions.
+TODO The transaction manager should record transactions that fail during the commit phase,
+but I'm not sure if/how it is possible to inspect and re-run those transactions.
+
+
+## Expiration
+
+When an entry has a `lifespan` set, read operations will stop seeing the value
+sometime between `write_start_timestamp + lifespan millis` and
+`write_finish_timestamp + lifespan millis`.
+The entries will actually be removed only later, depending on how eviction is
+configured, but they will not be visible.
+
+`maxIdle` behaves similarly, except the reference timestamps are from the last write OR
+read operation.
+
+
+## PutForExternalRead
+
+`cache.putForExternalRead(key, value)` behaves like `cache.putIfAbsent(key, value)`,
+except it doesn't wait for any locks - it will silently fail if another write operation
+is accessing the same key.
+
+It also suspends the current transaction, and the next read in the transaction will
+_not_ see the value.
+
+
 
 # Invalidation mode
 
-TODO
+Invalidation mode assumes that Infinispan is not the canonical source of data, and a
+`null` return value from read operations is always acceptable instead of returning the
+latest value.
+
+Each node functions as an independent cache:
+
+* Reads only return a value if it exists on the local node.
+* Most writes are expected to be replicating data from the canonical store into the
+local cache, with `putForExternalRead()`
+
+As an exception, regular write operations invalidate (i.e. remove) the entry from every
+node except the originator of the write.
+
+## Non-transactional
+
+With synchronous replication, every write operation will broadcast a synchronous
+invalidation command to the other members before updating the value on the local node.
+The consistency guarantees are similar to a local non-transactional cache, with the
+exception of `null` always being considered the newest value.
+
+Because there are no global locks, it's possible that two overlapping writes from
+different nodes will invalidate each other, removing the key on both nodes. However,
+since `null` is considered a newer value, this is acceptable.
+
+When using `putForExternalRead()`, the application must read the data from the canonical
+data source ahead, without holding any cache locks.
+So it's also possible for a PFER operation to "revive" an entry that was already removed
+by the application.
+
+### Asynchronous replication
+
+With asynchronous replication, the regular put operations will invalidate the value on
+the remote nodes asynchronously. So reads on other nodes issued after the put operation
+finished may see the previous value.
+
+### Cache stores
+
+In any clustered cache, the cache store can be either shared or private. A shared store
+
+## Transactional
+
+
+## Expiration
+
+
 
 # Distributed mode
 
 TODO
+
+
 
 # Replicated mode
 
