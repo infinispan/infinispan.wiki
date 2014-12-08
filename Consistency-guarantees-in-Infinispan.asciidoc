@@ -139,8 +139,8 @@ read operation.
 except it doesn't wait for any locks - it will silently fail if another write operation
 is accessing the same key.
 
-It also suspends the current transaction, and the next read in the transaction will
-_not_ see the value.
+In transactional caches, it also suspends the current transaction, and the next read in
+the transaction will not see the value.
 
 
 
@@ -148,8 +148,7 @@ _not_ see the value.
 
 In invalidation mode, writes on one node are not automatically replicated to other nodes,
 instead writes on one node will invalidate the key on all the other nodes.
-Some of the time this is enough, as the application can easily recompute the values.
-When it is not enough, there are three way to synchronize data between nodes:
+There are three way to synchronize data between nodes:
 
 * Using a shared cache store.
 Invalidations caused by write operations only remove the in-memory values, forcing the
@@ -165,41 +164,79 @@ multicast, if available).
 
 === Shared cache store
 
-With synchronous replication, the consistency guarantees are similar to a local
-non-transactional cache, if `null` is considered equivalent to the newest value.
+Locks are only acquired on the originating node, so different nodes can execute their
+writes in parallel.
 
-Because there are no global locks, it's possible that two overlapping writes from
-different nodes will invalidate each other, removing the key on both nodes. However,
-since `null` is considered a newer value, this is acceptable.
+The cache will stay "consistent", i.e. all nodes will see the same value
+after both writes are finished.
+But conditional operations are not reliable, and neither is the return value of
+non-conditional write operations.
+E.g. if there are two overlapping `put(key, value)` operations, both might return `null`.
 
-When using `putForExternalRead()`, the application must read the data from the canonical
-data source ahead, without holding any cache locks.
-So it's also possible for a PFER operation to "revive" an entry that was already removed
-by the application.
+An invalidation cache can also be transactional.
+But locks are still local to each node, so transactions aren't atomic either.
 
-==== Asynchronous replication
+It's also possible that two overlapping writes from different nodes will invalidate each
+other, removing the key on both nodes.
+However, this will not break the consistency of the cache, it will just require
+additional reads from the cache store.
 
-With asynchronous replication, the regular put operations will invalidate the value on
+=== External data store
+
+The external store may not store the actual cache values, instead it could have just
+the data from which the cache values can be re-computed.
+
+Just like with a shared cache store, the locks are local to each node.
+So the application must rely on the external store to provide atomicity and isolation,
+and Infinispan will only work as a cache.
+
+One particular concern is that `putForExternalRead()` necessarily uses data that was read
+from (or computed with data from) the external store some time ago.
+If another write modified the data in the external store and invalidated the key right
+before, the PFER operation will write stale data in the cache.
+So it's important that the application can tolerate stale data, and expiration should
+also be enabled to limit the presence of stale data.
+
+=== ClusterLoader
+
+In this scenario, the values are only stored in the cache.
+So two overlapping writes from different nodes invalidating each other will really
+remove the entry from the cache completely.
+Therefore, the ClusterLoader should only be used in conjunction with either an
+external store or a shared cache store.
+
+In such a combination, the ClusterLoader is only a performance optimization, and the
+consistency guarantees stay the same as when using the other mechanism by itself.
+Note that the ClusterLoader may also slow things down by triggering a storm of
+`ClusteredGetCommand` responses.
+
+=== Asynchronous replication
+
+With asynchronous replication, the write operations will invalidate the value on
 the remote nodes asynchronously. So reads on other nodes issued after the put operation
-finished may see the previous value.
+finished may still see the previous value for a short while.
 
-==== Cache stores
+=== Private (non-shared) cache stores
 
-In any clustered cache, the cache store can be either shared or private. A shared store
-
-=== Transactional
-
+The write invalidations do not remove entries from private cache stores, although I'm not
+sure this is intentional. This means a private store may keep stale values indefinitely,
+requiring expiration to remove them.
 
 === Expiration
 
+In all clustered cache modes, expiration happens independently on each node, based on the
+time the entry was updated on the local node.
+So it's not safe to assume that an entry that expired on one node has also expired on all
+the other nodes.
 
 
-== Distributed mode
+
+== Replicated mode
 
 TODO
 
 
 
-== Replicated mode
+== Distributed mode
 
 TODO
