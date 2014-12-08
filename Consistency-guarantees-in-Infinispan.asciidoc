@@ -1,6 +1,6 @@
-# Local mode
+== Local mode
 
-## Non-transactional
+=== Non-transactional
 
 A non-transactional local cache behaves very much like a `java.util.ConcurrentHashMap`:
 
@@ -19,7 +19,7 @@ Multi-key operations like putAll and clear also behave atomically: they lock the
 one-by-one, so it's possible to have concurrent operations, but we can find an ordering
 that applies all the modifications in a single step.
 
-### Cache stores
+==== Cache stores
 
 If a cache store is attached and passivation is disabled, every cache write will also
 cause a write to the store.
@@ -51,46 +51,77 @@ stores are updated in parallel; write failures are not reported and they do not 
 other writes.
 
 
-## Transactional
+=== Transactional
 
-A transactional cache offers about the same as a non-transactional local cache, with two
-changes:
+There are 4 transaction modes:
 
-* Writes in the same transaction all become visible at once
-* With repeatable-read isolation, multiple reads of the same key in a transaction will
-all see the same value.
+* `BATCH`: using a built-in transaction manager, registering as a `Synchronization`.
+* `NON_XA`: same as `BATCH`, but with an external transaction manager.
+* `NON_DURABLE_XA`: registering with an external transaction manager as a proper XA
+resource.
+* `FULL_XA`: same as `NON_DURABLE_XA`, but also supports recovery (provided the recovery
+cache is persistent).
 
-Notably, transactional caches do not offer snapshot isolation or
-link:http://www.bailis.org/papers/ramp-sigmod2014.pdf[atomic read visibility]
+The only supported isolation levels are `READ_COMMITTED` and `REPEATABLE_READ`.
+Regardless of configuration, transactions only update the values during the commit phase,
+so it's not possible to read another transaction's uncommitted values.
+Notably, Infinispan does not support
+link:http://en.wikipedia.org/wiki/Snapshot_isolation[Snapshot isolation] or
+link:http://www.bailis.org/papers/ramp-sigmod2014.pdf[Read Atomic isolation]
 : if a transaction T1 writes K1 and K2, an overlapping transaction T2 may see both K1
 and K2, only K1, only K2, or neither.
 
-Serializability can be obtained with pessimistic transactions by locking all the keys
-read by the transaction at the beginning. However, all transactions have to lock their
-keys in the same order, otherwise they will cause a deadlock. Note that
-`cache.lock(k1, k2)` is equivalent to `cache.lock(k1); cache.lock(k2)`: it doesn't
-lock the keys in parallel, and order matters.
+Transactional caches also support two different locking modes: pessimistic or optimistic.
 
-### Cache stores
+* Optimistic caches will only lock their keys during the prepare phase ("short
+locks").
+* Pessimistic caches will lock each key as it is touched by a write operation and
+unlock all of them after the commit ("long locks").
 
-Interaction with the cache stores happens outside the XA transaction. A store read
-failure is always propagated directly to the user, but the effect of store write
-failures depends on the transaction configuration:
+If two overlapping transactions update the same keys, optimistic caches will fail to
+prepare one of the transactions and instead they will throw a `WriteSkewException`.
+Note that the transaction manager will hide the exception when the cache is registered
+as a synchronization (`BATCH` and `NON_XA`).
 
-* With `NON_XA` and `BATCH` modes (equivalent to `useSynchronization = true` in the
-programmatic configuration), the in-memory updates are rolled back, but the user doesn't
-get an exception.
-* With `NON_DURABLE_XA` and `FULL_XA` (`useSynchronization = false`), the user gets an
-exception and the in-memory updates are rolled back.
+If the write skew check can be disabled in the configuration, the last write
+will always win.
+This means conditional operations are not reliable, e.g. two overlapping transactions
+trying to increment a counter with `replace(key, counter, counter + 1)` could both
+succeed (incrementing the counter by 1 instead of 2).
 
-With any configuration, if a transaction writes to more than one key (or to the same key
-in more than one store), previous writes to the store _will not_ be rolled back.
+In a pessimistic cache, one of the overlapping transactions would block until the other
+was finished.
+But this requires all transactions to lock their keys in the same order,
+otherwise the write/lock operation will time out with a generic `TimeoutException`.
+If deadlock detection is enabled in the configuration, the application will instead
+get a `DeadlockDetectedException` after a (usually much shorter) spin duration.
+
+Pessimistic caches allow the user to control the lock order by locking keys explicitly,
+ahead of use (`lock(key)`) or during a read operation (`withFlags(FORCE_LOCK).get(key)`).
+
+If needed, serializability can be emulated with pessimistic locking, by locking all the
+keys read by the transaction at the beginning. With optimistic locking, there is no lock
+equivalent, so the transaction would have to write the existing value back into each
+key that it needs to stay unmodified (and handle the resulting WriteSkewExceptions).
+
+==== Cache stores
+
+Interaction with the cache stores happens outside the XA transaction.
+A store read failure is always propagated directly to the user.
+A store write failure will always cause the in-memory updates to be rolled back, but the
+application may or may not see the an exception depending on how the cache is registered
+with the transaction manager (similar to `WriteSkewException`).
+
+If a transaction writes to more than one key (or to the same key
+in more than one store), and one of the updates fails, previous writes to the store will
+not be rolled back.
 
 TODO The transaction manager should record transactions that fail during the commit phase,
-but I'm not sure if/how it is possible to inspect and re-run those transactions.
+even if recovery is not enabled in Infinispan, but I'm not sure if/how it is possible to
+inspect and re-run those transactions.
 
 
-## Expiration
+=== Expiration
 
 When an entry has a `lifespan` set, read operations will stop seeing the value
 sometime between `write_start_timestamp + lifespan millis` and
@@ -102,7 +133,7 @@ configured, but they will not be visible.
 read operation.
 
 
-## PutForExternalRead
+=== PutForExternalRead
 
 `cache.putForExternalRead(key, value)` behaves like `cache.putIfAbsent(key, value)`,
 except it doesn't wait for any locks - it will silently fail if another write operation
@@ -113,27 +144,29 @@ _not_ see the value.
 
 
 
-# Invalidation mode
+== Invalidation mode
 
-Invalidation mode assumes that Infinispan is not the canonical source of data, and a
-`null` return value from read operations is always acceptable instead of returning the
-latest value.
+In invalidation mode, writes on one node are not automatically replicated to other nodes,
+instead writes on one node will invalidate the key on all the other nodes.
+Some of the time this is enough, as the application can easily recompute the values.
+When it is not enough, there are three way to synchronize data between nodes:
 
-Each node functions as an independent cache:
+* Using a shared cache store.
+Invalidations caused by write operations only remove the in-memory values, forcing the
+cache to read the value from the store on the next access.
+* Using an external shared data store without a cache store.
+The application has to update the values in the external store itself, and the values
+read from the external store must be written to the cache with `putForExternalRead()`
+to avoid removing them on other nodes.
+* Using a `ClusterLoader`.
+If enabled, this cache loader will request the value from all the other nodes (using
+multicast, if available).
 
-* Reads only return a value if it exists on the local node.
-* Most writes are expected to be replicating data from the canonical store into the
-local cache, with `putForExternalRead()`
 
-As an exception, regular write operations invalidate (i.e. remove) the entry from every
-node except the originator of the write.
+=== Shared cache store
 
-## Non-transactional
-
-With synchronous replication, every write operation will broadcast a synchronous
-invalidation command to the other members before updating the value on the local node.
-The consistency guarantees are similar to a local non-transactional cache, with the
-exception of `null` always being considered the newest value.
+With synchronous replication, the consistency guarantees are similar to a local
+non-transactional cache, if `null` is considered equivalent to the newest value.
 
 Because there are no global locks, it's possible that two overlapping writes from
 different nodes will invalidate each other, removing the key on both nodes. However,
@@ -144,29 +177,29 @@ data source ahead, without holding any cache locks.
 So it's also possible for a PFER operation to "revive" an entry that was already removed
 by the application.
 
-### Asynchronous replication
+==== Asynchronous replication
 
 With asynchronous replication, the regular put operations will invalidate the value on
 the remote nodes asynchronously. So reads on other nodes issued after the put operation
 finished may see the previous value.
 
-### Cache stores
+==== Cache stores
 
 In any clustered cache, the cache store can be either shared or private. A shared store
 
-## Transactional
+=== Transactional
 
 
-## Expiration
+=== Expiration
 
 
 
-# Distributed mode
+== Distributed mode
 
 TODO
 
 
 
-# Replicated mode
+== Replicated mode
 
 TODO
