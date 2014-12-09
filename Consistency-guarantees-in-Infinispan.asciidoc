@@ -1,3 +1,5 @@
+= Embedded caches
+
 == Local mode
 
 === Non-transactional
@@ -146,9 +148,12 @@ the transaction will not see the value.
 
 == Invalidation mode
 
+Invalidation mode is the most lightweight clustered mode, but it allows for missing
+and/or stale data, so it should only used in applications that tolerate that.
+
 In invalidation mode, writes on one node are not automatically replicated to other nodes,
 instead writes on one node will invalidate the key on all the other nodes.
-There are three way to synchronize data between nodes:
+There are three way to synchronize data across the cluster:
 
 * Using a shared cache store.
 Invalidations caused by write operations only remove the in-memory values, forcing the
@@ -181,6 +186,13 @@ other, removing the key on both nodes.
 However, this will not break the consistency of the cache, it will just require
 additional reads from the cache store.
 
+Because data is stored in the shared store after the invalidation command was executed on
+all the nodes, it's also possible for a node to read the old value from the shared store
+after it has executed the invalidation.
+If that happens, the node will keep the stale entry until it expires or there is another
+write operation.
+
+
 === External data store
 
 The external store may not store the actual cache values, instead it could have just
@@ -194,8 +206,7 @@ One particular concern is that `putForExternalRead()` necessarily uses data that
 from (or computed with data from) the external store some time ago.
 If another write modified the data in the external store and invalidated the key right
 before, the PFER operation will write stale data in the cache.
-So it's important that the application can tolerate stale data, and expiration should
-also be enabled to limit the presence of stale data.
+
 
 === ClusterLoader
 
@@ -210,17 +221,20 @@ consistency guarantees stay the same as when using the other mechanism by itself
 Note that the ClusterLoader may also slow things down by triggering a storm of
 `ClusteredGetCommand` responses.
 
+
 === Asynchronous replication
 
 With asynchronous replication, the write operations will invalidate the value on
 the remote nodes asynchronously. So reads on other nodes issued after the put operation
 finished may still see the previous value for a short while.
 
+
 === Private (non-shared) cache stores
 
 The write invalidations do not remove entries from private cache stores, although I'm not
 sure this is intentional. This means a private store may keep stale values indefinitely,
 requiring expiration to remove them.
+
 
 === Expiration
 
@@ -230,13 +244,283 @@ So it's not safe to assume that an entry that expired on one node has also expir
 the other nodes.
 
 
+=== State Transfer
+
+State transfer uses the consistent hash, same as in a replication cache.
+Each node pushes to the joiner the entries for which it is a primary owner.
+Entries that were already invalidated on the joiner are not written by state transfer.
+But it is possible to
+
+
 
 == Replicated mode
+
+In replicated mode, each node has a copy of all the entries, making it very similar to a
+local cache.
+Each key has a primary owner node, and write operations need to acquire a lock on that
+node.
+
+
+=== Non-transactional mode
+
+In non-transactional mode, writes are sent to the primary owner, which acquires the key
+lock, then broadcasts the update to all the other nodes while holding the lock (including
+the originator of the write).
+If the originator is the primary owner, it will acquire the lock and broadcast the update
+directly.
+This approach preserves the consistency guarantees provided by local non-transactional
+caches as long as the cache topology is stable.
+
+For multi-key operations like `putAll()`, the operation is sent to all the primary owners
+of the affected keys (for `clear()`, that means all the nodes).
+This means they are atomic, but they are prone to deadlocking when multi-key operations
+originating from different nodes try to modify the same keys.
+
+==== Handling topology changes
+
+Normally, when a new node joins, state transfer will transfer all the entries from the
+existing nodes on the new one.
+
+If a read operation tries to access a key that is not on the joiner yet, it will fetch
+it from the other nodes.
+The clustered get request is made to all the nodes and only uses the fastest
+response, so the value seen by a thread can go back and forth between the old value of a
+key and the new value written by a concurrent update:
+
+[source,java]
+----
+Thread1: cache.put(key, v1)
+         cache.put(key, v2)
+
+Thread2: cache.get(key) -> v2
+         cache.get(key) -> v1
+         cache.get(key) -> v2
+----
+
+TODO link:https://issues.jboss.org/browse/ISPN-5042[ISPN-5042]
+
+Originator crashes::
+
+If one of the owners installs a new topology without the originator, it will throw an
+`OutdatedTopologyException` and the command will not be retried.
+The update will not be applied on the primary owner, even if the
+`OutdatedTopologyException` was thrown by another node.
+Other nodes may apply the update, however, so the key will have inconsistent values.
+
+Backup owner is removed/added::
+
+The primary owner or another backup may install the new topology and throw an
+`OutdatedTopologyException`. The originator will retry the operation after receiving
+the new topology, and the primary owner will replay the operation on the new backup
+owners.
++
+The primary owner may also get a `SuspectException` if the backup owner crashed.
+The exception will be propagated to the originator, which will retry the operation the
+same way.
++
+Again, the problem is when some of the nodes successfully update the value
+without detecting the new topology.
+If there is an overlapping write operation executing between the initial update and the
+retry, it will be able to proceed, because the primary owner isn't holding a key lock
+waiting for the retry.
+This means we can't treat the update as happening everywhere in a single instant between
+the start and the finish time. In this example, the value read by thread 3 can go back
+in time (i.e. we don't have session consistency):
++
+[source,java]
+----
+Thread1: cache.put(key, v1)
+
+Thread2: cache.put(key, v2)
+
+Thread3: cache.get(key) -> v1
+         cache.get(key) -> v2
+         cache.get(key) -> v1
+----
++
+However, the success of conditional write operations and the return values of
+unconditional write operations only depend on the value on the primary owner, so they are
+not affected in this case.
+
+Primary owner crashes::
+Backup owner becomes primary owner::
+
+If the primary owner crashed, the originator will get a `SuspectException` and will
+retry the command on the new primary owner (after receiving the new topology).
+If the primary owner didn't crash, the retry is triggered by one of the nodes installing
+the new topology and throwing an `OutdatedTopologyException`.
++
+When executing the retried operation, the new primary owner may or may not have the
+updated value.
+A conditional write operation seeing the "new" value would normally fail, but when
+retrying it will succeed and it will also broadcast the update to the other members.
++
+Because the expected value check relies on the actual value and not on versions, it's
+possible for two overlapping conditional operations writing the same value to both
+succeed (in addition to the session consistency issue in the previous scenario):
++
+[source,java]
+----
+Thread1: cache.putIfAbsent(key, v1) -> null
+
+Thread2: cache.putIfAbsent(key, v1) -> null
+----
+
+Originator becomes primary owner::
+
+This is a special case of the backup owner becoming primary owner.
+The behaviour is the same, except the originator forwards the command to the other
+members directly.
+
+Originator is no longer primary owner::
+
+Another special case, the only difference is that the originator may detect the topology
+change and throw the `OutdatedTopologyException` itself.
+
+Joiner becomes primary owner::
+
+Yet another special case that only differs in implementation details.
+The joiner should not have received the "new" value from the old primary owner, but it's
+possible to have a combination of the primary owner crashing and then another one joining
+and becoming primary owner before the command is retried.
+
+==== Handling network partitions
+
+JGroups doesn't have a special event for a network partitioning, so for Infinispan a
+network partition is indistinguishable from one or more nodes crashing.
+
+===== Partition handling disabled
+
+With partition handling disabled, a node that leaves the JGroups view unexpectedly is
+assumed to be crashed and to only rejoin the cluster when restarted:
+with a different JGroups address, and without holding any data.
+
+If a split does occur, the two partitions will be able to work separately.
+Writes on nodes that have not yet detected the split will block waiting for a response
+from every node, and they will be retried on the partition when the new cache topology
+is installed.
+
+When the partitions merge, Infinispan does not attempt to merge the different values that
+each partition might have.
+The largest partition (i.e. the one with the most nodes) is assumed to be the correct
+one, and its topology becomes the *merge topology*.
+Data from nodes not in the merge CH is wiped, and they will receive the latest data from
+nodes in the merge CH.
+
+If a node is suspected because of a Full GC, it might go from the initial JGroups view
+straight to the merge view.
+If that happens, its topology will be the largest one, and it will not be wiped, neither
+will it receive new data.
+Instead, it will keep the (possibly stale) entries it had before the Full GC.
+
+===== Partition handling enabled
+
+With partition handling enabled, a node that leaves the JGroups view unexpectedly is
+assumed to merge back without a restart.
+
+The cache will still install a topology without the node, and when it joins back it will
+receive the latest entries from the other members (wiping its own entries in the process).
+
+After the new topology is installed on all the nodes, it becomes the *stable topology*.
+If at least half of the nodes in the stable topology leave in quick succession, the cache
+becomes *Degraded* and none of the keys are readable or writeable.
+The assumption is that the leaving nodes could be forming a partition by themselves and
+updating the entries, so the values in the smaller (i.e. minority) partition could be
+stale.
+
+If a node leaves gracefully, the cache may become *Unavailable* instead of Degraded in
+order to signal that it can not merge back to become *Available* again.
+TODO https://issues.jboss.org/browse/ISPN-5060[ISPN-5060]
+
+During a merge, there are three possible scenarios:
+
+* Both (or rather all) partitions are Degraded, and together they have enough nodes to
+become Available.
++
+The cache becomes Available, with the current nodes, and the stable topology is also updated.
++
+* Both partitions are Degraded, and they don't have enough nodes together to become
+Available.
++
+The cache stays Degraded.
++
+* One partition is Available, the other is Degraded.
++
+The entries on the Degrade partition nodes are wiped, and they receive the latest state
+from the Available partition nodes.
+The stable topology is updated afterwards.
++
+* Both partitions are Available.
++
+This means one partition didn't detect the split.
+The topology with the highest topology id is used as the merge topology.
+The nodes not in the merge topology are wiped, and they receive the latest state from
+the Available partition nodes.
++
+* One partition is Unavailable.
++
+The cache becomes Unavailable everywhere.
+
+
+While a partition is in Degraded mode, attempting to read or write a key will yield an
+`AvailabilityException`.
+But between a minority partition being split from the rest of the cluster and the cache
+becoming Degraded, partition nodes are able to read any key, even though the value might
+have been updated in the majority partition.
+
+write operations in the minority are blocked on the primary owner until the cache enters
+Degraded mode, and they will fail with an `AvailabilityException` when retried.
+But some of the backup owners in the majority partition could have already updated the
+value before the split was detected, leaving the cache inconsistent even after the merge.
+
+If only some backup owners in the minority partition updated the value, read operations
+on that node will see the new value until the cache enters Degraded mode.
+If the other partition stayed available, the value will be replaced by the old value
+(or a newer one) on merge.
+But if the other partition also entered Degraded mode, there is no state transfer and the
+cache will be inconsistent.
+
+
+==== Asynchronous replication
+
+==== Shared cache store
+
+==== Private cache store
+
+==== Cluster and node restart
+
+
+=== Transactional mode
+
+
+=== Expiration
+
+
+=== putForExternalRead
+
+
+
+== Distributed mode
+
+=== L1
 
 TODO
 
 
 
-== Distributed mode
+== Total order
+
+TODO
+
+
+
+== Entry iterator
+
+TODO
+
+
+
+
+= Remote caches (HotRod)
 
 TODO
