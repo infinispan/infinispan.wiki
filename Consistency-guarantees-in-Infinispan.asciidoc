@@ -41,8 +41,8 @@ On stop, the cache waits for a limited amount of time for the asynchronous write
 persisted (`transaction.cacheStopTimeout()`).
 
 On restart, assuming the store was not corrupted (e.g. because of faulty hardware), all
-the entries that were successfully persisted are available (regardless of the preload
-setting).
+the entries that were successfully persisted are available (unless purging on startup is
+enabled in the store configuration).
 
 Multiple stores: when more than one store is configured for the cache, the stores are
 updated serially on the application thread.
@@ -235,6 +235,7 @@ The write invalidations do not remove entries from private cache stores, althoug
 sure this is intentional. This means a private store may keep stale values indefinitely,
 requiring expiration to remove them.
 
+A private store may also work in passivation mode, with more or less the same behaviour.
 
 === Expiration
 
@@ -248,8 +249,7 @@ the other nodes.
 
 State transfer uses the consistent hash, same as in a replication cache.
 Each node pushes to the joiner the entries for which it is a primary owner.
-Entries that were already invalidated on the joiner are not written by state transfer.
-But it is possible to
+Entries that were already invalidated on the joiner are not revived by state transfer.
 
 
 
@@ -273,8 +273,10 @@ caches as long as the cache topology is stable.
 
 For multi-key operations like `putAll()`, the operation is sent to all the primary owners
 of the affected keys (for `clear()`, that means all the nodes).
-This means they are atomic, but they are prone to deadlocking when multi-key operations
-originating from different nodes try to modify the same keys.
+When there is a single primary owner for all the affected keys, the operation succeeds
+and its effects are visible atomically.
+When there are multiple primary owners, the new value is not visible at the same time for
+all the keys.
 
 ==== Handling topology changes
 
@@ -342,7 +344,6 @@ However, the success of conditional write operations and the return values of
 unconditional write operations only depend on the value on the primary owner, so they are
 not affected in this case.
 
-Primary owner crashes::
 Backup owner becomes primary owner::
 
 If the primary owner crashed, the originator will get a `SuspectException` and will
@@ -480,27 +481,111 @@ If the other partition stayed available, the value will be replaced by the old v
 But if the other partition also entered Degraded mode, there is no state transfer and the
 cache will be inconsistent.
 
+==== Network instability problems not causing topology changes
+
+It is sometimes possible for a remote command invocation to time out without the any
+node being down.
+For example, the NAKACK2 protocol uses a negative acknowledgement system for
+retransmitting messages, and in the worst case the time to retransmit a message can be
+bigger than the default replication timeout.
+
+If the request from the primary owner to a backup owner times out, the update will not
+be applied on the primary owner, but it will still be applied on the other backup owners.
+If the request from the originator to the primary owner times out, the operation may
+still be applied successfully on all the owners.
+
+Acquiring the lock on the primary owner can also time out.
+If that happens with a single-key write operation, the entry is not updated.
+With a multiple-key operation, the update will still be applied for keys with a
+different primary owner.
+
+In general, when an application receives a `TimeoutException`, it can assume that the
+update was performed on some but not all of the nodes.
 
 ==== Asynchronous replication
 
+With asynchronous replication, write commands are sent asynchronously both from the
+originator to the primary owner and from the primary owner to the other nodes, and
+neither gets any response.
+The value is only updated on the originator when it receives the command forwarded by the
+primary owner, so a thread may not see its own updates for a short while.
+
+The primary owner initiates the broadcast of the update while holding the key lock, and
+JGroups guarantees that messages from one owner will be delivered in the same order
+on all the targets.
+That means as long as the consistent hash doesn't change, updates to the same key will
+be applied in the same order everywhere.
+
+If the primary owner of a key changes, updates from the old primary owner and from the
+new primary owner will not be ordered, so different nodes may end up with different
+histories and final values.
+
+If a node joins and becomes a backup owner after a write command was sent from the
+primary owner to the backups, but before the primary owner updates its own data
+container, it may not receive the value neither as a write command nor via state
+transfer.
+
+If there is a timeout acquiring the key lock on the primary owner, the change will not be
+applied anywhere.
+As with synchronous replication, failure to acquire a lock for one key may not prevent
+the update of other keys in the same multiple-key write operation.
+
 ==== Shared cache store
+
+With a shared cache store, only the primary owner of each key will write to the cache
+store.
+If the primary owner node crashes, the operation is retried and the new primary owner
+writes the update to the shared store.
+
+When a write to the store fails, it will fail the write operation.
+The same as in local mode, previous writes to other keys in the same multiple-key write
+operation will not be rolled back, and neither will be in-memory writes on other nodes.
+
+With write-behind or asynchronous replication enabled, store write failures are hidden
+from the user (unless the originator is the primary owner, with async replication).
+
+Assuming there were no write failures, the cluster can be restarted and it will recover
+the entries it has saved in its shared store (unless purging on startup is enabled in the
+store configuration).
 
 ==== Private cache store
 
-==== Cluster and node restart
+With a private cache store, each node will write its own entries to its store.
+This allows the use of passivation, storing each entry only in memory or only in the
+store.
+
+The behaviour on store write failure is the same as with a shared store.
+
+When the cluster is restarted, the order in which nodes are started back up matters,
+as state transfer will copy the state from the first node to all the other nodes.
+If the first node to start up has stale entries in its store, it will overwrite newer
+entries on the joiners.
 
 
 === Transactional mode
 
+TODO
+
 
 === Expiration
+
+TODO
 
 
 === putForExternalRead
 
+TODO
+
+
+=== State transfer disabled
+
+TODO Replacing state transfer with a shared store or ClusterLoader
+
 
 
 == Distributed mode
+
+TODO
 
 === L1
 
