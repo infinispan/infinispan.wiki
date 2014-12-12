@@ -53,6 +53,7 @@ stores are updated in parallel; write failures are not reported and they do not 
 other writes.
 
 
+anchor:transactional-local-cache[]
 === Transactional
 
 There are 4 transaction modes:
@@ -85,7 +86,7 @@ prepare one of the transactions and instead they will throw a `WriteSkewExceptio
 Note that the transaction manager will hide the exception when the cache is registered
 as a synchronization (`BATCH` and `NON_XA`).
 
-If the write skew check can be disabled in the configuration, the last write
+If the write skew check is disabled in the configuration, the last write
 will always win.
 This means conditional operations are not reliable, e.g. two overlapping transactions
 trying to increment a counter with `replace(key, counter, counter + 1)` could both
@@ -390,6 +391,7 @@ and becoming primary owner before the command is retried.
 JGroups doesn't have a special event for a network partitioning, so for Infinispan a
 network partition is indistinguishable from one or more nodes crashing.
 
+anchor:replicated-non-transactional-partition-handling-disabled[]
 ===== Partition handling disabled
 
 With partition handling disabled, a node that leaves the JGroups view unexpectedly is
@@ -414,6 +416,7 @@ If that happens, its topology will be the largest one, and it will not be wiped,
 will it receive new data.
 Instead, it will keep the (possibly stale) entries it had before the Full GC.
 
+anchor:replicated-non-transactional-partition-handling-enabled[]
 ===== Partition handling enabled
 
 With partition handling enabled, a node that leaves the JGroups view unexpectedly is
@@ -481,7 +484,7 @@ If the other partition stayed available, the value will be replaced by the old v
 But if the other partition also entered Degraded mode, there is no state transfer and the
 cache will be inconsistent.
 
-==== Network instability problems not causing topology changes
+==== Timeout errors
 
 It is sometimes possible for a remote command invocation to time out without the any
 node being down.
@@ -564,8 +567,179 @@ entries on the joiners.
 
 === Transactional mode
 
+Similar to xref:transactional-local-cache[transactional local caches],
+transactional replicated caches register with a transaction manager on the originator.
+
+==== Pessimistic locking
+
+With pessimistic locking, each key is locked on its primary owner as the application
+writes to it.
+Lock-only operations also invoke a remote command on the primary owner.
+
+When the transaction is committed, a one-phase prepare command is invoked synchronously
+on all the nodes.
+The prepare command updates the transaction modifications on all the nodes.
+Conditional writes are executed unconditionally at this phase, because the originator
+already checked the condition.
+
+Key locks are released asynchronously, after all the nodes acknowledged the prepare
+command.
+This prevents another transaction from executing between the time the transaction is
+committed on the primary owner and the time it is committed on the other members.
+
+anchor:pessimistic-replicated-cache-topology-changes[]
+===== Handling topology changes
+
+Every node knows about every transaction currently being executed.
+When a node joins, it receives the currently-prepared transactions from the existing
+nodes before accepting transactions itself.
+After processing a prepare command from a previous topology (with a lower topology id),
+a node will also forward the command to all the other nodes (synchronously).
+
+After a topology change, the new primary owner knows that the transactions started in a
+previous topology must have acquired their key locks on the previous primary owner.
+So it doesn't allow any new transaction to lock a key as long as there are transactions
+with a lower topology id.
+
+If a node other than the originator of the transaction leaves the cluster (gracefully or
+not), the transaction will still succeed.
+
+If the originator of crashes before all the other nodes have received the one-phase
+prepare command, however, nodes that have not received the command will assume it was
+aborted and roll back any local changes.
+This will leave the cache inconsistent, with only some nodes having applied the
+modifications
+(link:https://issues.jboss.org/browse/ISPN-5046[ISPN-5046]).
+
+Note:
+If the subject of write/lock operation is a key primary-owned by the originator, the lock
+command is not replicated to other nodes unless state transfer is in progress.
+
+This can allow a different transaction to execute between the time the lock is acquired
+on the old primary owner and the time the one-phase prepare command executes on the new
+primary owner, breaking atomicity and leaving the key value inconsistent
+(link:https://issues.jboss.org/browse/ISPN-5076[ISPN-5076]).
+
+anchor:pessimistic-replicated-cache-partition-handling-disabled[]
+===== Partition handling: disabled
+
+As in
+xref:replicated-non-transactional-partition-handling-disabled[non-transactional caches],
+there are no guarantees when partition handling is disabled and the cluster does split.
+
+Each partition installs its own consistent hash, so a key will have a primary owner on
+each partition and both partitions can update the value in parallel.
+Each partition will be able to read its own values.
+When the partitions merge back, there is no effort to merge the values or to ensure that
+the latest value is preserved.
+
+anchor:pessimistic-replicated-cache-partition-handling-enabled[]
+===== Partition handling: enabled
+
+Transactional caches use the same algorithm as
+xref:replicated-non-transactional-partition-handling-enabled[non-transactional caches]
+to enter or exit degraded mode when nodes crash or partitions merge.
+
+When a partition stays available, any transactions that were in progress will proceed
+with the remaining members.
+
+When a partition enters degraded mode, transactions that acquired all their locks before
+the availability change will still try to commit, and they will succeed on the nodes
+that are still accessible.
+If the other partition stayed available, the writes will be rolled back on merge, as
+the degraded partition nodes' entries are replaced with the majority partition's entries.
+But if the other partition also entered degraded mode, the writes will not be rolled
+back, and neither will they be replicated to the other partition's nodes.
+
+Nodes in degraded partitions can't start transactions, so the only interesting scenario
+during merge is with transactions started before the merge in an available partition.
+The effect is the same as if the nodes in the degraded partitions just joined the cache:
+they will either receive the already-updated value via state transfer or they will
+receive the one-phase prepare command forwarded by one or more of the old members.
+
+===== Timeout errors
+
+Timeouts acquiring key locks or communicating with the primary owners cause the
+transaction to be aborted, without writing any updates.
+
+If the one-phase prepare command times out on any of the nodes, the originator will
+send a rollback command to all the nodes and will roll back the local changes.
+The nodes that already executed the one-phase prepare command will not roll back their
+changes, so the key value is going to be inconsistent.
+
+On the other hand, there is no timeout on the primary owner:
+once a key is locked, it is only unlocked if the transaction is committed/aborted,
+or if the originator is removed from the cache topology.
+
+===== Asynchronous commit
+
+The one-phase prepare command can also be sent asynchronously.
+JGroups does not guarantee that multicast messages are delivered in the same order on all
+the nodes, so this can easily lead to inconsistent values across different nodes.
+
+==== Optimistic locking
+
+The originator broadcasts a synchronous prepare command to all the members, which
+acquires the key locks for the keys modified by the transaction on each primary owner
+node.
+Each primary owner is also responsible for checking for write skew, i.e. another
+transaction having updated the key between the read and the commit.
+
+After everybody confirmed the prepare, the originator broadcasts a synchronous commit
+command, which actually performs the update.
+After everybody confirmed the commit, the originator broadcasts an asynchronous command
+to release the transaction locks.
+Same as with pessimistic locking, this is needed to prevent another transaction from
+slipping between the commit on the primary and the commit on the other nodes.
+
+With no topology changes, the cache will behave just like an optimistic local cache.
+
+===== Handling topology changes
+
+Exactly like with
+xref:pessimistic-replicated-cache-topology-changes[pessimistic locking],
+transactions are replicated to joining nodes by transferring transaction information to
+all joiners in the initial state transfer and by replaying commands with low topology
+ids received by one node to all the other nodes.
+
+If a node other than the originator of the transaction crashes without confirming the
+prepare command, the transaction is aborted with a `SuspectException`.
+If a node crashes without confirming the commit command, the transaction still succeeds
+and its updates are performed on all the other nodes.
+
+If the originator of a transaction crashes after sending the commit command, the nodes
+that have not yet received the commit command will presume it to be aborted, leaving the
+key with inconsistent values on different nodes.
+
+Unlike with pessimistic locking, there is no optimization when the originator is the
+primary owner of a key, so the primary owner changing is not an issue.
+
+===== Partition handling: disabled
+
+Same as with
+xref:pessimistic-replicated-cache-partition-handling-disabled[pessimistic locking],
+each partition can perform its own updates/read its own values while the cluster is
+split, and there are no attempts to fix the entries when the partitions merge back.
+
+===== Partition handling: enabled
+
+
+
+===== Timeout errors
+
+===== Write skew check disabled
+
+===== Asynchronous commit phase
+
 TODO
 
+===== Asynchronous one-phase commit
+
+TODO
+
+=== Cache stores
+
+TODO
 
 === Expiration
 
