@@ -21,6 +21,7 @@ Multi-key operations like putAll and clear also behave atomically: they lock the
 one-by-one, so it's possible to have concurrent operations, but we can find an ordering
 that applies all the modifications in a single step.
 
+anchor:local-non-transactional-store[]
 ==== Cache stores
 
 If a cache store is attached and passivation is disabled, every cache write will also
@@ -32,6 +33,13 @@ If passivation is enabled, cache entries are written to the store only when they
 passivated - which could be when another entry is read (i.e. activated).
 If write-behind is disabled, a get operation could fail because of a passivation error,
 but already written data will not be removed.
+
+With eviction enabled, when a read operation does not find the key in memory, it will
+attempt to load the entry from the cache store and then store it in the data container.
+However, this cache store read + data container write is not atomic, so it can
+overwrite a newer value with an older one.
+If another operation removed the value, this will effectively revive it.
+
 
 If write-behind is enabled, writes are asynchronous and there is no feedback on whether
 writes succeed or fail.
@@ -53,7 +61,7 @@ stores are updated in parallel; write failures are not reported and they do not 
 other writes.
 
 
-anchor:transactional-local-cache[]
+anchor:local-transactional-cache[]
 === Transactional
 
 There are 4 transaction modes:
@@ -107,6 +115,7 @@ keys read by the transaction at the beginning. With optimistic locking, there is
 equivalent, so the transaction would have to write the existing value back into each
 key that it needs to stay unmodified (and handle the resulting WriteSkewExceptions).
 
+anchor:local-transactional-store[]
 ==== Cache stores
 
 Interaction with the cache stores happens outside the XA transaction.
@@ -119,9 +128,13 @@ If a transaction writes to more than one key (or to the same key
 in more than one store), and one of the updates fails, previous writes to the store will
 not be rolled back.
 
-TODO The transaction manager should record transactions that fail during the commit phase,
-even if recovery is not enabled in Infinispan, but I'm not sure if/how it is possible to
-inspect and re-run those transactions.
+Like with
+xref:local-non-transactional-store[stores in a non-transactional cache],
+a read can undo an overlapping transaction's modifications.
+
+==== XA recovery
+
+TODO
 
 
 === Expiration
@@ -134,6 +147,8 @@ configured, but they will not be visible.
 
 `maxIdle` behaves similarly, except the reference timestamps are from the last write OR
 read operation.
+
+TODO With repeatable read, can a value expire in a transaction after it was read once?
 
 
 === PutForExternalRead
@@ -454,6 +469,11 @@ The entries on the Degrade partition nodes are wiped, and they receive the lates
 from the Available partition nodes.
 The stable topology is updated afterwards.
 +
+A special case is if the Available partition didn't yet update its topology to remove the
+nodes in the Degraded partition (and possibly become Degraded).
+Since all the nodes are present in the Available partition's topology, none of them are
+wiped.
++
 * Both partitions are Available.
 +
 This means one partition didn't detect the split.
@@ -533,6 +553,7 @@ applied anywhere.
 As with synchronous replication, failure to acquire a lock for one key may not prevent
 the update of other keys in the same multiple-key write operation.
 
+anchor:replicated-non-transactional-shared-store[]
 ==== Shared cache store
 
 With a shared cache store, only the primary owner of each key will write to the cache
@@ -551,6 +572,10 @@ Assuming there were no write failures, the cluster can be restarted and it will 
 the entries it has saved in its shared store (unless purging on startup is enabled in the
 store configuration).
 
+Like with
+xref:local-non-transactional-store[stores in a non-transactional cache],
+a read can undo an overlapping write operation's modifications in memory.
+
 ==== Private cache store
 
 With a private cache store, each node will write its own entries to its store.
@@ -564,10 +589,14 @@ as state transfer will copy the state from the first node to all the other nodes
 If the first node to start up has stale entries in its store, it will overwrite newer
 entries on the joiners.
 
+Like with
+xref:local-non-transactional-store[stores in a non-transactional cache],
+a read can undo an overlapping write operation's modifications in memory.
+
 
 === Transactional mode
 
-Similar to xref:transactional-local-cache[transactional local caches],
+Similar to xref:local-transactional-cache[transactional local caches],
 transactional replicated caches register with a transaction manager on the originator.
 
 ==== Pessimistic locking
@@ -587,7 +616,7 @@ command.
 This prevents another transaction from executing between the time the transaction is
 committed on the primary owner and the time it is committed on the other members.
 
-anchor:pessimistic-replicated-cache-topology-changes[]
+anchor:replicated-pessimistic-topology-changes[]
 ===== Handling topology changes
 
 Every node knows about every transaction currently being executed.
@@ -604,8 +633,8 @@ with a lower topology id.
 If a node other than the originator of the transaction leaves the cluster (gracefully or
 not), the transaction will still succeed.
 
-If the originator of crashes before all the other nodes have received the one-phase
-prepare command, however, nodes that have not received the command will assume it was
+If the originator of crashes before all the other nodes have received the one-phase 
+prepare command, however, nodes that have not received the command will assume it was 
 aborted and roll back any local changes.
 This will leave the cache inconsistent, with only some nodes having applied the
 modifications
@@ -620,62 +649,85 @@ on the old primary owner and the time the one-phase prepare command executes on 
 primary owner, breaking atomicity and leaving the key value inconsistent
 (link:https://issues.jboss.org/browse/ISPN-5076[ISPN-5076]).
 
-anchor:pessimistic-replicated-cache-partition-handling-disabled[]
+anchor:replicated-pessimistic-partition-handling-disabled[]
 ===== Partition handling: disabled
 
 As in
 xref:replicated-non-transactional-partition-handling-disabled[non-transactional caches],
-there are no guarantees when partition handling is disabled and the cluster does split.
+the cache will become inconsistent when partition handling is disabled and the cluster
+does split.
 
 Each partition installs its own consistent hash, so a key will have a primary owner on
 each partition and both partitions can update the value in parallel.
-Each partition will be able to read its own values.
-When the partitions merge back, there is no effort to merge the values or to ensure that
-the latest value is preserved.
+Transactions that sent the one-phase prepare command before the split can also not
+guaranteed to commit on all or none of the nodes in a particular partition.
 
-anchor:pessimistic-replicated-cache-partition-handling-enabled[]
+While split, each partition will be able to read its own values.
+When the partitions merge back, there is no effort to replicate the values from one
+partition to another.
+
+anchor:replicated-pessimistic-partition-handling-enabled[]
 ===== Partition handling: enabled
 
 Transactional caches use the same algorithm as
 xref:replicated-non-transactional-partition-handling-enabled[non-transactional caches]
 to enter or exit degraded mode when nodes crash or partitions merge.
 
-When a partition stays available, any transactions that were in progress will proceed
-with the remaining members.
+Read or write operations started while the cache is not available will fail with an
+`AvailabilityException`.
+Between the cluster splitting and the minority partition(s) entering degraded mode,
+read operations will succeed, and read-only transactions will be able to commit.
+Write operations may block waiting for responses from nodes in the other partition(s),
+if the primary owner of the written key is not in the local partition.
+Eventually the partition detects the split and the remote lock commands will fail.
 
-When a partition enters degraded mode, transactions that acquired all their locks before
-the availability change will still try to commit, and they will succeed on the nodes
-that are still accessible.
-If the other partition stayed available, the writes will be rolled back on merge, as
-the degraded partition nodes' entries are replaced with the majority partition's entries.
-But if the other partition also entered degraded mode, the writes will not be rolled
-back, and neither will they be replicated to the other partition's nodes.
+If the primary owners of the keys written by the transaction are all in the local
+transaction, or if the transaction acquired all its locks before the split, the
+originator will try to commit, and the one-phase prepare command will perform its updates
+on the nodes in the local partition.
+The commit will block on the originator while waiting for all the initial members to
+reply, and it will return successfully when the other partitions' nodes are removed from
+the JGroups view (partial commit).
 
-Nodes in degraded partitions can't start transactions, so the only interesting scenario
-during merge is with transactions started before the merge in an available partition.
-The effect is the same as if the nodes in the degraded partitions just joined the cache:
-they will either receive the already-updated value via state transfer or they will
-receive the one-phase prepare command forwarded by one or more of the old members.
+If one partition stays available, its entries will replace all the other partitions'
+entries on merge, undoing partial commits in those partitions.
+But all the partitions entered degraded mode, partial writes will not be rolled back, and
+neither will they be replicated to other nodes.
+
+During a merge, entries and transactions started in the majority partition will be
+replicated to the nodes in other partitions as if those nodes just joined.
+However, it's possible that a partition is only available because it didn't detect the
+split yet.
+If there is another properly-active partition, transactions in both partitions may
+acquire the same key locks on different primary owners and only commit after the merge,
+leading to inconsistent values.
 
 ===== Timeout errors
 
-Timeouts acquiring key locks or communicating with the primary owners cause the
-transaction to be aborted, without writing any updates.
+Timeouts acquiring key locks or communicating with the primary owners before the commit
+cause the transaction to be aborted, without writing any updates.
 
 If the one-phase prepare command times out on any of the nodes, the originator will
 send a rollback command to all the nodes and will roll back the local changes.
 The nodes that already executed the one-phase prepare command will not roll back their
 changes, so the key value is going to be inconsistent.
 
-On the other hand, there is no timeout on the primary owner:
+On the other hand, there is no transaction timeout:
 once a key is locked, it is only unlocked if the transaction is committed/aborted,
 or if the originator is removed from the cache topology.
 
+anchor:replicated-pessimistic-async-commit[]
 ===== Asynchronous commit
 
-The one-phase prepare command can also be sent asynchronously.
+The one-phase prepare command is sent asynchronously when the cache mode is REPL_ASYNC.
 JGroups does not guarantee that multicast messages are delivered in the same order on all
-the nodes, so this can easily lead to inconsistent values across different nodes.
+the nodes, so this can easily lead to some nodes writing their updates long after the
+primary node released the key lock and causing inconsistent values across different nodes.
+
+Asynchronous commands are also buffered on the originator, so if the originator crashes
+it is likely to lose updates that were reported to the application as successfully
+committed.
+
 
 ==== Optimistic locking
 
@@ -696,10 +748,10 @@ With no topology changes, the cache will behave just like an optimistic local ca
 
 ===== Handling topology changes
 
-Exactly like with
-xref:pessimistic-replicated-cache-topology-changes[pessimistic locking],
-transactions are replicated to joining nodes by transferring transaction information to
-all joiners in the initial state transfer and by replaying commands with low topology
+Exactly like with 
+xref:replicated-pessimistic-topology-changes[pessimistic locking], 
+transactions are replicated to joining nodes by transferring transaction information to 
+all joiners in the initial state transfer and by replaying commands with low topology 
 ids received by one node to all the other nodes.
 
 If a node other than the originator of the transaction crashes without confirming the
@@ -707,8 +759,8 @@ prepare command, the transaction is aborted with a `SuspectException`.
 If a node crashes without confirming the commit command, the transaction still succeeds
 and its updates are performed on all the other nodes.
 
-If the originator of a transaction crashes after sending the commit command, the nodes
-that have not yet received the commit command will presume it to be aborted, leaving the
+If the originator of a transaction crashes after sending the commit command, the nodes 
+that have not yet received the commit command will presume it to be aborted, leaving the 
 key with inconsistent values on different nodes.
 
 Unlike with pessimistic locking, there is no optimization when the originator is the
@@ -716,44 +768,149 @@ primary owner of a key, so the primary owner changing is not an issue.
 
 ===== Partition handling: disabled
 
-Same as with
-xref:pessimistic-replicated-cache-partition-handling-disabled[pessimistic locking],
-each partition can perform its own updates/read its own values while the cluster is
-split, and there are no attempts to fix the entries when the partitions merge back.
+Same as with 
+xref:replicated-pessimistic-partition-handling-disabled[pessimistic]
+and
+xref:replicated-non-transactional-partition-handling-disabled[non-transactional]
+caches.
 
 ===== Partition handling: enabled
 
+Same as with
+xref:replicated-pssimistic-partition-handling-disabled[pessimistic locking].
+The only difference is that the problematic step is the commit command, instead of the
+one-phase prepare command.
 
+Prepare commands need to succeed on all the members of the cache, so partitions that
+have not detected the split yet are not able to prepare any new transactions.
+Transactions already prepared, however, will commit successfully even in minority
+partitions, and their updates will only be rolled back if merging with an available
+partition with a higher topology id.
 
 ===== Timeout errors
 
+If the prepare command times out waiting for one or more confirmations, the transaction
+is rolled back everywhere.
+If the commit command times out, a rollback command is sent everywhere, and nodes haven't
+executed the commit yet (including the originator) abort the transaction.
+
+When a transaction needs to acquire more than one key lock with the same primary node,
+they are always acquired in the same order, so this will not cause a deadlock.
+But if two transactions each need to acquire lock kA on primary owner A and lock kB on
+primary owner B, a deadlock is possible.
+Enabling deadlock detection will decrease the time it takes for one of the transactions
+to fail, signaling it wit a `DeadlockDetectedException`.
+
 ===== Write skew check disabled
 
-===== Asynchronous commit phase
+In the following example, with write skew check enabled, two replace operations in
+concurrent transactions both succeed, but one of them will fail to commit with a
+`WriteSkewCheckException`:
 
-TODO
+[source,java]
+----
+Thread1: tm.begin()
+         cache.get(key) -> v1
+         cache.replace(key, v1, v2) -> true
+         tm.commit()
+
+Thread2: tm.begin()
+         cache.get(key) -> v1
+         cache.replace(key, v1, v3) -> true
+         tm.commit()
+----
+
+With write skew disabled, both transactions will commit successfully.
+Still, because of the key locks acquired during the prepare command, the updates will
+execute in the same order on all the nodes, and the value will be consistent
+(last write wins).
+
+===== Asynchronous commit command
+
+Sending the commit command asynchronously means a transaction T2 started on node B after
+transaction T1 reported a successful commit on node A may not see T1's updates.
+The commit is always synchronous on the originator, so a transaction T3 started on node A
+after T1 finished will see T1's updates.
+
+Asynchronous commit also makes it more likely to have a partial commit when the cluster
+splits into two degraded partitions or when the originator of the transaction crashes.
 
 ===== Asynchronous one-phase commit
 
+Used when the cache mode is REPL_ASYNC.
+The same as asynchronous commit with
+xref:replicated-pessimistic-async-commit[pessimistic locking].
+
+
+==== Cache stores
+
+The write to the attached cache store(s) is performed during the one-phase prepare
+command or the commit command, depending on the configuration.
+If the cache store is private, every node will write to its own store.
+If the store is shared, only the primary owner of each key will write to it.
+
+The write to the store happens before the write to the in-memory data container, and a
+store write failure will trigger a partial rollback.
+On the node where the write fails, stores that have already been updated are not rolled
+back.
+Assuming the commit/one-phase prepare was synchronous, the originator will not write
+anything.
+It will send a rollback command to all the nodes, and nodes that execute the rollback
+command before the commit/one-phase prepare command will not update anything either.
+
+Depending on whether the cache registered with the transaction manager as a full XA
+resource or as a synchronization, the application may or may not receive an exception.
+
+Like with
+xref:local-non-transactional-store[stores in a non-transactional cache],
+a read can undo an overlapping transaction's modifications.
+
+
+==== XA Recovery
+
 TODO
 
-=== Cache stores
-
-TODO
 
 === Expiration
 
-TODO
+Like in all clustered modes, expiration is not atomic across all the members.
 
 
 === putForExternalRead
 
-TODO
+PutForExternalRead can be used to populate the cache with data from an external store,
+just like in invalidation mode.
 
+PutForExternalRead is performed like a non-transactional command, even in transactional
+caches.
+Because replication is always asynchronous, it will write its updates without holding the
+key lock on the primary owner, possibly interacting with regular transactions or write
+operations.
+For the same reason, the thread that called putForExternalRead is not guaranteed to see
+the inserted value immediately.
+
+TODO Should putForExternalRead only write the entry on the originating node, without
+locking, just like in invalidation mode?
 
 === State transfer disabled
 
-TODO Replacing state transfer with a shared store or ClusterLoader
+It is possible to disable state transfer for in-memory data
+(stateTransfer.fetchInMemoryState), for persistent data (store.fetchPersistentState), or
+for both.
+
+It is only safe to disable any part of transfer if the cache has a shared cache
+store (persistent data transfer is a no-op in that case).
+Transaction data is always transferred, so transactions are applied atomically on the
+joiner, and transactions that run during the join may even fetch some values from the
+existing nodes.
+But most of the values will not be transferred, and read operations on the joiner will
+not see them.
+
+It is possible to use a ClusterLoader to transfer the cache data to the joining node
+lazily.
+However, there are no guarantees that an entry will be stored on more than one node, so
+any one node crashing (or even stopping gracefully) can cause data loss (in addition
+to regular cache store issues).
 
 
 
