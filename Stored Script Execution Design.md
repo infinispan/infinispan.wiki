@@ -1,3 +1,7 @@
+Some of the most powerful features in Infinispan involve execution of code "close to the data": distributed executors and map/reduce tasks allow running user tasks using the inherent data parallelism and the computing power of all the nodes in a cluster.
+While it is interesting to allow running such tasks from HotRod, the concept can be extended even further to the execution of any kind of code, be it local to a single node or distributed among some/all the nodes in the cluster.
+In the spirit of HotRod language-agnostic nature, we should not limit execution just to Java, but leverage the JDK's scripting engine API so that scripts can be developed in a multitude of languages.
+
 # Stored scripts 
 * Store scripts in a dedicated script cache (persistent, secure, etc)
 * If the scripting engine supports it, precompile to bytecode to take advantage of HotSpot
