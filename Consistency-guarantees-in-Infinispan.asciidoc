@@ -21,7 +21,7 @@ Multi-key operations like putAll and clear also behave atomically: they lock the
 one-by-one, so it's possible to have concurrent operations, but we can find an ordering
 that applies all the modifications in a single step.
 
-anchor:local-non-transactional-store[]
+[[local-non-transactional-store]]
 ==== Cache stores
 
 If a cache store is attached and passivation is disabled, every cache write will also
@@ -61,7 +61,7 @@ stores are updated in parallel; write failures are not reported and they do not 
 other writes.
 
 
-anchor:local-transactional-cache[]
+[[local-transactional-cache]]
 === Transactional
 
 There are 4 transaction modes:
@@ -115,7 +115,7 @@ keys read by the transaction at the beginning. With optimistic locking, there is
 equivalent, so the transaction would have to write the existing value back into each
 key that it needs to stay unmodified (and handle the resulting WriteSkewExceptions).
 
-anchor:local-transactional-store[]
+[[local-transactional-store]]
 ==== Cache stores
 
 Interaction with the cache stores happens outside the XA transaction.
@@ -288,15 +288,23 @@ This approach preserves the consistency guarantees provided by local non-transac
 caches as long as the cache topology is stable.
 
 For multi-key operations like `putAll()`, the operation is sent to all the primary owners
-of the affected keys (for `clear()`, that means all the nodes).
+of the affected keys.
 When there is a single primary owner for all the affected keys, the operation succeeds
 and its effects are visible atomically.
-When there are multiple primary owners, the new value is not visible at the same time for
-all the keys.
+When there are multiple primary owners, the operation is not atomic: overlapping read
+operations will see random subsets of the updated values.
 
+Clear does not acquire global key locks, instead each node clears its in-memory data
+container and cache stores independently.
+As such, clear is not atomic
+
+Read operations are always local, unless the node just joined and hasn't received all the
+cache entries yet.
+
+[[replicated-non-transactional-topology-changes]]
 ==== Handling topology changes
 
-Normally, when a new node joins, state transfer will transfer all the entries from the
+When a new node joins, state transfer will transfer all the entries from the
 existing nodes on the new one.
 
 If a read operation tries to access a key that is not on the joiner yet, it will fetch
@@ -397,16 +405,16 @@ change and throw the `OutdatedTopologyException` itself.
 Joiner becomes primary owner::
 
 Yet another special case that only differs in implementation details.
-The joiner should not have received the "new" value from the old primary owner, but it's
-possible to have a combination of the primary owner crashing and then another one joining
-and becoming primary owner before the command is retried.
+Most of the time, the joiner will not have received the "new" value from the old primary
+owner, but it's possible to have a combination of the primary owner crashing and then
+another node joining and becoming primary owner before the command is retried.
 
 ==== Handling network partitions
 
 JGroups doesn't have a special event for a network partitioning, so for Infinispan a
 network partition is indistinguishable from one or more nodes crashing.
 
-anchor:replicated-non-transactional-partition-handling-disabled[]
+[[replicated-non-transactional-partition-handling-disabled]]
 ===== Partition handling disabled
 
 With partition handling disabled, a node that leaves the JGroups view unexpectedly is
@@ -431,7 +439,7 @@ If that happens, its topology will be the largest one, and it will not be wiped,
 will it receive new data.
 Instead, it will keep the (possibly stale) entries it had before the Full GC.
 
-anchor:replicated-non-transactional-partition-handling-enabled[]
+[[replicated-non-transactional-partition-handling-enabled]]
 ===== Partition handling enabled
 
 With partition handling enabled, a node that leaves the JGroups view unexpectedly is
@@ -553,7 +561,7 @@ applied anywhere.
 As with synchronous replication, failure to acquire a lock for one key may not prevent
 the update of other keys in the same multiple-key write operation.
 
-anchor:replicated-non-transactional-shared-store[]
+[[replicated-non-transactional-shared-store]]
 ==== Shared cache store
 
 With a shared cache store, only the primary owner of each key will write to the cache
@@ -616,7 +624,7 @@ command.
 This prevents another transaction from executing between the time the transaction is
 committed on the primary owner and the time it is committed on the other members.
 
-anchor:replicated-pessimistic-topology-changes[]
+[[replicated-pessimistic-topology-changes]]
 ===== Handling topology changes
 
 Every node knows about every transaction currently being executed.
@@ -649,7 +657,7 @@ on the old primary owner and the time the one-phase prepare command executes on 
 primary owner, breaking atomicity and leaving the key value inconsistent
 (link:https://issues.jboss.org/browse/ISPN-5076[ISPN-5076]).
 
-anchor:replicated-pessimistic-partition-handling-disabled[]
+[[replicated-pessimistic-partition-handling-disabled]]
 ===== Partition handling: disabled
 
 As in
@@ -666,7 +674,7 @@ While split, each partition will be able to read its own values.
 When the partitions merge back, there is no effort to replicate the values from one
 partition to another.
 
-anchor:replicated-pessimistic-partition-handling-enabled[]
+[[replicated-pessimistic-partition-handling-enabled]]
 ===== Partition handling: enabled
 
 Transactional caches use the same algorithm as
@@ -716,7 +724,7 @@ On the other hand, there is no transaction timeout:
 once a key is locked, it is only unlocked if the transaction is committed/aborted,
 or if the originator is removed from the cache topology.
 
-anchor:replicated-pessimistic-async-commit[]
+[[replicated-pessimistic-async-commit]]
 ===== Asynchronous commit
 
 The one-phase prepare command is sent asynchronously when the cache mode is REPL_ASYNC.
@@ -916,7 +924,123 @@ to regular cache store issues).
 
 == Distributed mode
 
-TODO
+In distribution node, keys are divided into segments based on their hash code, and each
+segment is mapped to a primary owner and `numOwners-1` backup owners.
+This mapping is the consistent hash.
+
+When a node leaves, its segment copies will be redistributed between remaining nodes
+(the operation is called rebalancing).
+For a while, the cache is able to work with less than `numOwners` owners:
+the first backup owner becomes the primary owner.
+But if all the owners of a segment leave before the initial rebalancing is done,
+the entries in the segment will be lost.
+
+When a node joins, rebalancing is also performed to give the joiner a fairly equal
+share of the total segment copies.
+
+During a rebalance, two consistent hashes are used in parallel: the current consistent
+hash is used for reading (i.e. the ReadCH), and a union of the current and future
+consistent hashes (i.e. the WriteCH) is used for writing.
+Outside of a rebalance, the ReadCH and WriteCH are the same.
+
+
+=== Non-transactional
+
+Similar to replicated mode, the originator of a single-key write operation will send it
+to the primary owner of the modified key, which then replicates the write to the backup
+owner(s).
+After the backup owners confirmed the write, the primary owner updates the value locally,
+unlocks the key, and replies to the originator.
+
+A multiple-key write operation is forwarded to the primary owners of all the modified
+keys in parallel, and each primary owner forwards the command to the backup owners of the
+keys it owns.
+The operation succeeds after all the backup owners confirmed the write to all the
+primary.
+TODO What happens if a node is a backup owner for two of the keys?
+
+The same as in replicated non-transactional caches, clear operations are executed
+independently on each node and are not atomic.
+
+When a node tries to read a key it does not own, it sends a remote get command to all
+its owners in the ReadCH and uses the first successful non-null response.
+Because of this, distribution mode does not preserve session consistency even when the
+cache topology is stable:
+
+[source,java]
+----
+Thread1: cache.put(key, v1)
+         cache.put(key, v2) -> updates key on backup B first and primary A last
+
+Thread2: cache.get(key) -> v1 from A
+         cache.get(key) -> v2 from B
+         cache.get(key) -> v1 from A
+----
+
+
+==== Handling topology changes
+
+===== Read operations
+
+The ownership of a key can change between the originator sending the remote get command
+and the owner nodes processing it.
+(In fact, it's possible that the new topology was already installed on the owners before
+the remote get command was sent, but it was delayed on the originator.)
+
+If all the responses from the owners were `null`, there are three options:
+
+1. If the topology changed on the originator before receiving all the responses, retry
+the remote get on the new owners.
+2. If the topology did not change, but there was a rebalance in progress, assume that
+the other nodes have a new topology and the WriteCH owners became the new ReadCH owners.
+Repeat the process, but this time send the remote get command to the WriteCH owners that
+are not ReadCH owners.
+3. If the topology did not change and a rebalance was not in progress, return `null`.
+
+The algorithm is safe because a rebalance cannot end (and the old owners cannot delete
+obsolete entries) before all the nodes received the new entries.
+So a `null` response from a ReadCH owner means either the key doesn't exist anywhere,
+or the WriteCH-only owners have already installed the new topology and become ReadCH
+owners.
+
+There is one consistency issue on the nodes that owned a key before rebalance and do not
+own it after the rebalance
+(link:https://issues.jboss.org/browse/ISPN-5021[ISPN-5021]).
+Since the rebalance does not finish on all nodes at once, it's possible for an owner
+of a key in the pre-rebalance CH to see the keep seeing the old value after a write
+operation updated it on the post-rebalance CH owners (without the read and write
+overlapping).
+
+===== Write operations
+
+Topology changes overlapping with write operations are handled exactly the same as in a
+xref:replicated-non-transactional-topology-changes[replicated non-transactional cache].
+
+There are are a few more special cases when one of the owners becomes a non-owner, but
+they are handled the same way:
+nodes that have a newer topology throw an `OutdatedTopologyException` and the originator
+retries the operation.
+
+Session consistency is not guaranteed anyway, so the only problem introduced by topology
+changes is that conditional write operations are no longer atomic (e.g.
+link:https://issues.jboss.org/browse/ISPN-4286[ISPN-4286]).
+
+==== Handling network partitions
+
+===== Partition handling enabled
+
+===== Partition handling disabled
+
+
+=== Transactional
+
+==== Handling topology changes
+
+==== Handling network partitions
+
+===== Partition handling enabled
+
+===== Partition handling disabled
 
 === L1
 
