@@ -148,7 +148,8 @@ configured, but they will not be visible.
 `maxIdle` behaves similarly, except the reference timestamps are from the last write OR
 read operation.
 However, the access timestamp is not updated for entries in cache stores, making
-`maxIdle` behave exactly like `lifespan`.
+`maxIdle` behave exactly like `lifespan`
+(link:https://issues.jboss.org/browse/ISPN-3202[ISPN-3202]).
 
 TODO With repeatable read, can a value expire in a transaction after it was read once?
 
