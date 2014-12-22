@@ -39,6 +39,7 @@ attempt to load the entry from the cache store and then store it in the data con
 However, this cache store read + data container write is not atomic, so it can
 overwrite a newer value with an older one.
 If another operation removed the value, this will effectively revive it.
+TODO Create bug in JIRA
 
 
 If write-behind is enabled, writes are asynchronous and there is no feedback on whether
@@ -167,6 +168,9 @@ the transaction will not see the value.
 Invalidation mode is the most lightweight clustered mode, but it allows for missing
 and/or stale data, so it should only used in applications that tolerate that.
 
+
+=== Non-transactional mode
+
 In invalidation mode, writes on one node are not automatically replicated to other nodes,
 instead writes on one node will invalidate the key on all the other nodes.
 There are three way to synchronize data across the cluster:
@@ -182,8 +186,7 @@ to avoid removing them on other nodes.
 If enabled, this cache loader will request the value from all the other nodes (using
 multicast, if available).
 
-
-=== Shared cache store
+==== Shared cache store
 
 Locks are only acquired on the originating node, so different nodes can execute their
 writes in parallel.
@@ -205,11 +208,10 @@ additional reads from the cache store.
 Because data is stored in the shared store after the invalidation command was executed on
 all the nodes, it's also possible for a node to read the old value from the shared store
 after it has executed the invalidation.
-If that happens, the node will keep the stale entry until it expires or there is another
-write operation.
+If that happens, the node will keep the stale entry until it expires or there it is
+updated by another write operation.
 
-
-=== External data store
+==== External data store
 
 The external store may not store the actual cache values, instead it could have just
 the data from which the cache values can be re-computed.
@@ -223,8 +225,7 @@ from (or computed with data from) the external store some time ago.
 If another write modified the data in the external store and invalidated the key right
 before, the PFER operation will write stale data in the cache.
 
-
-=== ClusterLoader
+==== ClusterLoader
 
 In this scenario, the values are only stored in the cache.
 So two overlapping writes from different nodes invalidating each other will really
@@ -237,12 +238,41 @@ consistency guarantees stay the same as when using the other mechanism by itself
 Note that the ClusterLoader may also slow things down by triggering a storm of
 `ClusteredGetCommand` responses.
 
+==== Handling topology changes
 
-=== Asynchronous replication
+Invalidations triggered by write operations are synchronous and the operation will fail
+with a `SuspectException` if another node crashes.
+The entry will not be updated on the originator, but invalidation will still be performed
+on the non-crashed nodes.
+
+==== Handling network partitions
+
+If the cluster splits, each partition install its own topology and will continue
+working.
+Writes in progress before Infinispan at the time of the split may fail.
+Writes started after the split was detected will succeed, invalidating the key only on
+the originator's partition.
+
+When the partitions merge back up, partition with the highest cache topology id is
+considered the most up-to-date one, and its topology is used as the **merge topology**.
+Nodes not in the merge topology will be wiped, and they will receive the latest entries
+from one of the nodes in the merge topology.
+
+
+==== Asynchronous replication
 
 With asynchronous replication, the write operations will invalidate the value on
 the remote nodes asynchronously. So reads on other nodes issued after the put operation
 finished may still see the previous value for a short while.
+
+
+=== Transactional mode
+
+Transactions keep track already read values, providing repeatable reads but without any
+other consistency guarantees.
+The keys modified by a transaction are invalidated with a single remote command.
+There are no global key locks, and all the consistency problems that can appear in
+non-transactional mode can also appear in transactional mode.
 
 
 === Private (non-shared) cache stores
@@ -252,6 +282,7 @@ sure this is intentional. This means a private store may keep stale values indef
 requiring expiration to remove them.
 
 A private store may also work in passivation mode, with more or less the same behaviour.
+
 
 === Expiration
 
@@ -423,8 +454,10 @@ with a different JGroups address, and without holding any data.
 
 If a split does occur, the two partitions will be able to work separately.
 Writes on nodes that have not yet detected the split will block waiting for a response
-from every node, and they will be retried on the partition when the new cache topology
-is installed.
+from every node, and they will be retried on the originator's partition when the new
+cache topology is installed.
+Writes initiated before the split may be applied on some of the nodes in other
+partitions, but there is no guarantee.
 
 When the partitions merge, Infinispan does not attempt to merge the different values that
 each partition might have.
@@ -459,7 +492,7 @@ If a node leaves gracefully, the cache may become *Unavailable* instead of Degra
 order to signal that it can not merge back to become *Available* again.
 TODO https://issues.jboss.org/browse/ISPN-5060[ISPN-5060]
 
-During a merge, there are three possible scenarios:
+During a merge, there are five possible scenarios:
 
 * Both (or rather all) partitions are Degraded, and together they have enough nodes to
 become Available.
@@ -469,7 +502,7 @@ The cache becomes Available, with the current nodes, and the stable topology is 
 * Both partitions are Degraded, and they don't have enough nodes together to become
 Available.
 +
-The cache stays Degraded.
+The cache stays Degraded, and the topology with the highest id is installed everywhere.
 +
 * One partition is Available, the other is Degraded.
 +
@@ -481,6 +514,8 @@ A special case is if the Available partition didn't yet update its topology to r
 nodes in the Degraded partition (and possibly become Degraded).
 Since all the nodes are present in the Available partition's topology, none of them are
 wiped.
+And if some of the nodes in the Available partition's consistent hash are not really
+accessible after the merge, the cache might stay Degraded.
 +
 * Both partitions are Available.
 +
@@ -500,7 +535,7 @@ But between a minority partition being split from the rest of the cluster and th
 becoming Degraded, partition nodes are able to read any key, even though the value might
 have been updated in the majority partition.
 
-write operations in the minority are blocked on the primary owner until the cache enters
+Write operations in the minority are blocked on the primary owner until the cache enters
 Degraded mode, and they will fail with an `AvailabilityException` when retried.
 But some of the backup owners in the majority partition could have already updated the
 value before the split was detected, leaving the cache inconsistent even after the merge.
@@ -512,6 +547,7 @@ If the other partition stayed available, the value will be replaced by the old v
 But if the other partition also entered Degraded mode, there is no state transfer and the
 cache will be inconsistent.
 
+[[replicated-non-transactional-timeout-errors]]
 ==== Timeout errors
 
 It is sometimes possible for a remote command invocation to time out without the any
@@ -533,6 +569,7 @@ different primary owner.
 In general, when an application receives a `TimeoutException`, it can assume that the
 update was performed on some but not all of the nodes.
 
+[[replicated-non-transactional-async-replication]]
 ==== Asynchronous replication
 
 With asynchronous replication, write commands are sent asynchronously both from the
@@ -602,6 +639,7 @@ xref:local-non-transactional-store[stores in a non-transactional cache],
 a read can undo an overlapping write operation's modifications in memory.
 
 
+[[replicated-transactional]]
 === Transactional mode
 
 Similar to xref:local-transactional-cache[transactional local caches],
@@ -699,17 +737,18 @@ the JGroups view (partial commit).
 
 If one partition stays available, its entries will replace all the other partitions'
 entries on merge, undoing partial commits in those partitions.
-But all the partitions entered degraded mode, partial writes will not be rolled back, and
-neither will they be replicated to other nodes.
+But if all the partitions entered degraded mode, partial writes will not be rolled back,
+and neither will they be replicated to other nodes.
 
 During a merge, entries and transactions started in the majority partition will be
 replicated to the nodes in other partitions as if those nodes just joined.
 However, it's possible that a partition is only available because it didn't detect the
 split yet.
 If there is another properly-active partition, transactions in both partitions may
-acquire the same key locks on different primary owners and only commit after the merge,
-leading to inconsistent values.
+acquire the same key locks on different primary owners (with the single-local-key
+optimization) and only commit after the merge, leading to inconsistent values.
 
+[[replicated-pessimistic-timeout-errors]]
 ===== Timeout errors
 
 Timeouts acquiring key locks or communicating with the primary owners before the commit
@@ -785,7 +824,7 @@ caches.
 ===== Partition handling: enabled
 
 Same as with
-xref:replicated-pssimistic-partition-handling-disabled[pessimistic locking].
+xref:replicated-pessimistic-partition-handling-disabled[pessimistic locking].
 The only difference is that the problematic step is the commit command, instead of the
 one-phase prepare command.
 
@@ -795,6 +834,13 @@ Transactions already prepared, however, will commit successfully even in minorit
 partitions, and their updates will only be rolled back if merging with an available
 partition with a higher topology id.
 
+If a minority partition does not detect the split before the merge, and the other
+partition stays available, the prepare command will only succeed after it is forwarded
+to the merge topology owners, including the new primary owner.
+So unlike pessimistic mode, it's not possible for a transaction in a minority partition
+to commit after the merge without having the proper key locks.
+
+[[replicated-optimistic-timeout-errors]]
 ===== Timeout errors
 
 If the prepare command times out waiting for one or more confirmations, the transaction
@@ -804,8 +850,8 @@ executed the commit yet (including the originator) abort the transaction.
 
 When a transaction needs to acquire more than one key lock with the same primary node,
 they are always acquired in the same order, so this will not cause a deadlock.
-But if two transactions each need to acquire lock kA on primary owner A and lock kB on
-primary owner B, a deadlock is possible.
+But if two transactions each need to acquire lock `kA` on primary owner A and lock `kB`
+on primary owner B, a deadlock is possible.
 Enabling deadlock detection will decrease the time it takes for one of the transactions
 to fail, signaling it wit a `DeadlockDetectedException`.
 
@@ -833,6 +879,7 @@ Still, because of the key locks acquired during the prepare command, the updates
 execute in the same order on all the nodes, and the value will be consistent
 (last write wins).
 
+[[replicated-optimistic-async-commit]]
 ===== Asynchronous commit command
 
 Sending the commit command asynchronously means a transaction T2 started on node B after
@@ -944,6 +991,7 @@ consistent hashes (i.e. the WriteCH) is used for writing.
 Outside of a rebalance, the ReadCH and WriteCH are the same.
 
 
+[[distributed-non-transactional]]
 === Non-transactional
 
 Similar to replicated mode, the originator of a single-key write operation will send it
@@ -1003,48 +1051,200 @@ So a `null` response from a ReadCH owner means either the key doesn't exist anyw
 or the WriteCH-only owners have already installed the new topology and become ReadCH
 owners.
 
-There is one consistency issue on the nodes that owned a key before rebalance and do not
-own it after the rebalance
-(link:https://issues.jboss.org/browse/ISPN-5021[ISPN-5021]).
-Since the rebalance does not finish on all nodes at once, it's possible for an owner
-of a key in the pre-rebalance CH to see the keep seeing the old value after a write
-operation updated it on the post-rebalance CH owners (without the read and write
-overlapping).
-
 ===== Write operations
 
 Topology changes overlapping with write operations are handled exactly the same as in a
 xref:replicated-non-transactional-topology-changes[replicated non-transactional cache].
 
-There are are a few more special cases when one of the owners becomes a non-owner, but
-they are handled the same way:
-nodes that have a newer topology throw an `OutdatedTopologyException` and the originator
+There are are a few more special cases when one of the owners becomes a non-owner, or
+the originator becomes an owner (or primary owner), but they are handled the same way:
+nodes that have a newer topology throw an `OutdatedTopologyException`, and the originator
 retries the operation.
+The retry algorithm only checks the topology id, so a write operation might be retried
+even if the owners of the affected key stay the same.
 
-Session consistency is not guaranteed anyway, so the only problem introduced by topology
-changes is that conditional write operations are no longer atomic (e.g.
+Session consistency is not guaranteed even without topology changes, so the only problem
+from the replicated-mode topology change scenarios worth mentioning is that conditional
+write operations are no longer atomic (e.g.
 link:https://issues.jboss.org/browse/ISPN-4286[ISPN-4286]).
+
+There is another consistency issue on the nodes that owned a key before rebalance and do
+not own it after the rebalance.
+Since the rebalance does not finish on all nodes at once, it's possible for an owner
+of a key in the pre-rebalance CH to keep seeing the old value after a write
+operation finished successfully on the post-rebalance CH owners.
+TODO link:https://issues.jboss.org/browse/ISPN-5021[ISPN-5021].
+
 
 ==== Handling network partitions
 
+===== Partition handling disabled
+
+Nodes removed from the JGroups view are assumed to be crashed and to be restarted before
+re-joining.
+
+Same as in
+xref:replicated-non-transactional-partition-handling-disabled[replicated mode],
+if the cluster does split, the partitions will keep working separately.
+Each partition will rebalance its consistent hash so that every entry has `numOwners`
+copies.
+If a partition has at least one of the original owners of the key, the entry will be
+replicated to `numOwners-1` other nodes.
+If a partition doesn't contain any of the original owners, the entry will be lost.
+
+Write operations started before the split not fail because of the split.
+If some of the owners are in another partition (or just crashed), the operation will be
+retried after JGroups suspects the node and it is removed from the cache topology.
+Some backup owners in other partitions may also apply the update, but if there are two
+backup owners in a partition they may end up with different values.
+
+When the partitions merge, one of the partitions' topologies is elected as the *merge
+topology* (the one with the highest topology id).
+Data in the other partitions is wiped, and entries from the merge topology members are
+replicated to the other nodes.
+If the partition with the merge topology lost some entries during the split, those
+entries will not be recovered during merge.
+
 ===== Partition handling enabled
 
-===== Partition handling disabled
+With partition handling enabled, nodes removed from the JGroups view are assumed to be
+still active.
+Same as in
+xref:replicated-non-transactional-partition-handling-enabled[replicated mode],
+the cache will enter degraded mode if at least half of the nodes in the stable topology
+leave in a short period of time, to ensure that at most one partition is active at the
+same time.
+Because each key is only stored on `numOwners` nodes, the cache will also enter degraded
+mode a segment loses all its owners.
+
+If these two conditions are not met, the partition stays available, and its consistent
+hash will be rebalanced.
+After the rebalance, the stable topology is updated, so that the next time a node leaves
+the majority is counted against the current members.
+If one or more other nodes are suspected during the rebalance, however, the majority rule
+is checked against the old stable majority
+
+Unlike replicated mode, keys that are wholly-owned by nodes in one partition are still
+accessible for reading and for writing even if the partition is in degraded mode.
+
+Same as in replicated mode, write operations started just before the partitions split may
+be applied only partially.
+If all the owners of a key are in the same partition as the originator, the operation
+will succeed (possibly after being retried).
+If one of the owners is in a different partition, the command is blocked until JGroups
+detects the split and Infinispan installs the new cache topology.
+Then the command is retried and fails with an `AvailabilityException`.
+However, some owners may have already applied the update, both in the originator's
+partition and in the other, making the cache inconsistent.
+
+Write operations overlapping with the merge behave just like operations overlapping with
+a join: the final value will be the same on all the owners, but the operation will not
+appear to be atomic.
+
+==== Asynchronous replication
+
+Same as in
+xref:replicated-non-transactional-async-replication[replicated mode].
+
+==== Timeout errors
+
+Same as in
+xref:replicated-non-transactional-timeout-errors[replicated mode].
+
+==== Cache stores
+
+Same as in
+xref:replicated-non-transactional-shared-store[replicated mode].
 
 
 === Transactional
 
+Transactions work the same as in
+xref:replicated-transactional[replicated mode],
+except the prepare, one-phase prepare, and commit commands are sent to all the owners of
+the affected keys instead of all the members of the cache.
+
+The session consistency problems described for
+xref:distributed-non-transactional[non-transactional mode]
+appear with transactions as well.
+But transactions cache values read from remote nodes, so session consistency is
+preserved inside transactions.
+This caching also means that the `READ_COMMITTED` isolation mode setting sometimes
+behaves just like `REPEATABLE_READ`.
+
 ==== Handling topology changes
+
+Topology changes are handled by transferring transaction information during state
+transfer and forwarding commands with older topology ids, just like in
+xref:replicated-pessimistic-topology-changes[replicated mode].
+
+The cache can become inconsistent if the originator leaves while the commit command is
+being executed on the affected keys' owners (one-phase prepare with pessimistic locking).
 
 ==== Handling network partitions
 
+===== Partition handling disabled
+
+Like in
+xref:replicated-pessimistic-partition-handling-disabled[replicated mode],
+transactions with the commit command overlapping with the cluster split
+may update their entries on only some of the owners.
+
+In addition, the lock information is lost if all the owners of a key leave the cluster.
+A transaction that acquired its locks before the split can still commit after the split,
+even though it doesn't have any locks any more, and another transaction may have acquired
+the same locks.
+
 ===== Partition handling enabled
 
-===== Partition handling disabled
+Like in
+xref:replicated-pessimistic-partition-handling-enabled[replicated mode],
+transactions with the commit command overlapping with the cluster split
+may update their entries on only some of the owners and be rolled back on others.
+
+As long as a minority partition does not detect the split and doesn't enter degraded
+mode, it will be able to read values that may have been updated in the majority partition
+The minority partition only needs one owner to read a value, and the majority partition
+only needs one owner to stay available (and allow writes).
+
+==== Asynchronous commit
+
+Same as in
+xref:replicated-pessimistic-async-commit[replicated mode]
+(xref:replicated-optimistic-async-commit[optimistic locking]).
+
+==== Timeout errors
+
+Same as in
+xref:replicated-pessimistic-timeout-errors[replicated mode]
+(xref:replicated-optimistic-timeout-errors[optimistic locking]).
+
+==== Cache stores
+
+Same as in
+xref:replicated-non-pessimistic-shared-store[replicated mode].
 
 === L1
 
-TODO
+With L1 enabled, nodes are able to store entries they do not own in memory.
+L1 entries are never persisted to a cache store.
+
+Every write invalidates L1 entries, and there are two working modes for L1 invalidation:
+
+1. Broadcast the invalidation command to every node in the cluster.
+2. Send the invalidation command only to nodes that have previously requested the key.
+
+In both working modes, invalidation is performed by each owner that has seen at least one
+remote get or write request for the affected keys.
+Since remote get commands are sent in parallel to all the owners, it's very likely for a
+node to receive extra L1 invalidation requests.
+
+The invalidation command is normally sent before the entry is updated in memory and in
+the stores.
+If an owner receives a remote get command between sending the L1 invalidation command
+and updating the entry, it will send another L1 invalidation command.
+Both L1 invalidation commands are synchronous, so that read operations starting after the
+write has finished always see the new value.
 
 
 
