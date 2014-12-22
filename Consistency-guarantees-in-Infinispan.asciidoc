@@ -1,3 +1,4 @@
+:numbered:
 = Embedded caches
 
 == Local mode
