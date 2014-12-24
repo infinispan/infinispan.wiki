@@ -1259,10 +1259,3 @@ TODO
 == Entry iterator
 
 TODO
-
-
-
-
-= Remote caches (HotRod)
-
-TODO
