@@ -16,6 +16,9 @@ In the spirit of HotRod language-agnostic nature, we should not limit execution 
 * Returns: (byte[])?
 * Optional flags to specify execution type (local, distributed, map/reduce)
 
+# Remote execution over REST
+* Invoke a GET on the following URL http://server/rest/!/scriptname/cachename?param1=value1&param2=value2
+
 # Execution manager
 * Track when/what/who for tasks that have been executed
 * Support aborting running jobs
