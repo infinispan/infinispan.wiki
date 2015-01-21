@@ -8,12 +8,12 @@ While useful, the current design is very limited:
 The new ClusterRegistry should behave as follows:
 * create a dedicated per-service cache instead of a single catch-all cache
 * the characteristics of a registry cache are specified by the requiring service
-** persistent/volatile
-** replication/invalidation
-** eviction/expiration
-** security
-** naming strategy (i.e. static name, derived name, etc)
-** dependencies (so that a registry cache's lifecycle is bound to another cache)
+* persistent/volatile
+* replication/invalidation
+* eviction/expiration
+* security
+* naming strategy (i.e. static name, derived name, etc)
+* dependencies (so that a registry cache's lifecycle is bound to another cache)
 
 Potential users of registry caches
 * Remote Query schema cache
@@ -21,3 +21,4 @@ Potential users of registry caches
 * Map/Reduce temporary caches
 * Security ACL cache
 * ...
+
