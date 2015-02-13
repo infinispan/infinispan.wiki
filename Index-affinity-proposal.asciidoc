@@ -1,0 +1,85 @@
+= Index affinity proposal
+Emmanuel Bernard
+
+This is a fuzzy memory dump of the late night discussion between Emmanuel and Sanne at the Berlin clustering meeting of 2015.
+These notes need to be checked and improved by Sanne before general consumptions.
+
+The goal of this proposal is to diminish the number of RPC involved in index a key or a set of keys.
+
+== Current situation
+
+The index is global for a given entity type.
+For maximum efficiency, an index must have a single writer (called master). This avoids distributed locks.
+Assuming an index of n Lucene segments, The index is currently distributed and comprises of:
+
+* a global commit id entry
+* n Lucene segment headers
+* n * m Lucene segment chunks (chunked as Lucene segments can be big)
+
+When a new (set of) entry is indexed, it requires to:
+
+* create a new Lucene segment (this involves m + 1 puts)
+* update the global commit id (1 put)
+
+Merging Lucene segments also involve lots of RPCs.
+
+The index of a given key has not affinity so the likelihood of the indexing process involving remote primaries is high.
+Replicas are updated via synchronized RPCs.
+
+== Proposition
+
+The key ideas are as followed:
+
+* replicate the index so that queries only involve local index data
+* for a given Infinispan segment, all its keys will be indexed in a Lucene index shard
+* the index shard is colocated with the Infinispan segment
+
+=== Best case
+
+Replicating the index on all nodes makes each node able to execute a query with local data.
+Not all of the index needs to remain in memory.
+Lucene is very efficient at keeping a low portion of the index in memory and rely on disk access for the rest.
+
+By colocating the index with the keys being index, all primary reads and writes are local and involve no RPC.
+Big win!
+Also merging Lucene segments would involve no RPC.
+
+[NOTE]
+.Question
+====
+Doesn't it also mean that we end up with one lock per index shard and thus no need to elect a master?
+====
+
+Synchronization of the replicas can be done asynchronously.
+The index might be a bit late compared to the key but that's an inherent issue we already have in the existing system as the indexing is not transactional.
+There is a small change of losing index if the primary crashes at the right time (sanne?) but essentially, Infinispan core data also suffers from the same weakness.
+
+=== Not so best case
+
+Executing queries on a Lucene index with many Lucene segments is slower.
+How slower? This needs testing.
+Index sharding is roughly equivalent to having a Lucene index with several Lucene segments.
+
+Querying the whole cache involves querying all of the index shards.
+Keeping the assumption one Lucene index shard per Infinispan segment is probably OK if we keep Infinispan segments to the level of 60 ish.
+
+What happens if we decide to set a ratio factor and do 1 index shard for r Infinispan segments?
+In the case of r = 2, the change of having to index a key whose index is remote is 50%, so 50% of the indexing operations will involve remote RPCs.
+This can be slightly mitigated by the fact that all RPCs go to the same remote node.
+We could batch them.
+This quickly degrades when r increases.
+But note that the degenerated case of r = number of Infinispan segments, is as fast as the current situation.
+A user should try with r = 1 and increase if queries are getting too slow.
+
+We could decide to take an Infinispan segment range that lives in the same node according to the consistent hash wheel.
+Unfortunately, Infinispan does guarantee consistent hashing so we cannot select Infinispan segment ranges colocated.
+Should Infinispan be improved?
+
+== Conclusion
+
+We should replicate using async to replicas, this will speed things up significantly with only a small guarantee loss.
+Implementing this proposal offers a ratio cursor that can be moved by the user. The degenerated case of ratio = number of Infinispan segments means we have a single index.
+This is the current implementation.
+
+The implementation is roughtly done.
+What is missing is the ability to pass to Hibernate Search the sharding strategy to do key to index affinity.
