@@ -99,16 +99,16 @@ Note that the best performing architecture for running queries implies using a R
 
 The key idea:
 
- * for a given Infinispan data segment `S`, all its keys will be indexed in a Lucene index shard named `I~s~`
- * all entries composing index `I~s~` are colocated into the same physical node owning data segment `S`
+ * for a given Infinispan data segment `S`, all its keys will be indexed in a Lucene index shard named +I~s~+
+ * all entries composing index +I~s~+ are colocated into the same physical node owning data segment `S`
 
 In addition we aim at storing each index into a REPL Cache to maximise performance at query time, but this is no strong requirement so one could use DIST if the index size is too large to be fully replicated.
 
 ==== Multi master
 
-The first consequence of this design is that - for each data segment `S`, there will be an index manager `I~s~`.
+The first consequence of this design is that - for each data segment `S`, there will be an index manager +I~s~+.
 
-That implies there will be a separate index writer for each of `I~s~`, and since Infinispan supposedly spreads out each of these shards across all physical compute resources fairly (equally or according to configured weight) the consequence is that this spreads out indexing load fairly as well.
+That implies there will be a separate index writer for each of +I~s~+, and since Infinispan supposedly spreads out each of these shards across all physical compute resources fairly (equally or according to configured weight) the consequence is that this spreads out indexing load fairly as well.
 
  - [*] Parallel index writing
 
@@ -143,12 +143,12 @@ The goal is of course to maximise the likelyhood of each indexing operation to b
 
 === Backend behaviour in Optimal mode
 
-In this scenario, the indexing backend `I~s~` is located in the same node which is generating the index events by intercepting changes on `S`.
+In this scenario, the indexing backend +I~s~+ is located in the same node which is generating the index events by intercepting changes on `S`.
 Obviously this allows to skip serialization of the changeset and no RPCs are needed at all.
 
-To make sure that the indexing changes are generated on the same node on which indexing backend `I~s~` is located, it would be enough to have these generated on the primary owner for `S`, let's call it `O~s~`. In the Infinispan model, this same primary owner `O~s~` happens to be the perfect place to intercept the changes as it also is the node managing locking and consistency.
+To make sure that the indexing changes are generated on the same node on which indexing backend +I~s~+ is located, it would be enough to have these generated on the primary owner for `S`, let's call it +O~s~+. In the Infinispan model, this same primary owner +O~s~+ happens to be the perfect place to intercept the changes as it also is the node managing locking and consistency.
 
- - [ ] Verify that indexing operations are created on the `O~s~` for each `S` (it might currently happen on the originator?)
+ - [ ] Verify that indexing operations are created on the +O~s~+ for each `S` (it might currently happen on the originator?)
 
 CAUTION: Dan mentioned that in some cases two nodes might be writing the same entry on the same key - so not violating any data consistency requirement - but while each of these nodes thinks that the other one is the primary owner. We'd be missing indexing events in such a case.
 
@@ -160,9 +160,9 @@ In this case, the work to be sent to the backend could be on any node. But only 
 
 === Index Directory in Optimal mode
 
-In this mode the indexing backend `I~s~` will configure its _Directory_ instance to generate _tagged keys_. These tags will force the hashing function to store the entries in `S`.
+In this mode the indexing backend +I~s~+ will configure its _Directory_ instance to generate _tagged keys_. These tags will force the hashing function to store the entries in `S`.
 
-When operating in optimal mode, the node running the indexing backend `I~s~` is also `O~s~`: therefore any of the many writes which the `Directory` will generate, all are local.
+When operating in optimal mode, the node running the indexing backend +I~s~+ is also +O~s~+: therefore any of the many writes which the `Directory` will generate, all are local.
 
 There still is a source of RPCs: the primary owner needs to replicate each of its writes to the backup owners (which means everyone else when using `REPL`). But as we'll see in a separate design page (TBD) that actually we can rework some details to get the same reliability guarantees from `ASYNC_REPL` than what we would get from `REPL`.
 
@@ -207,7 +207,7 @@ IMPORTANT: The benefits of this approach would be considerably higher if we coul
 
 == How we run queries
 
-Hibernate Search already supports sharding and is able to perform a `Query` on multiple indexes, presenting them as a single virtual index. So what's missing is to plug such a sharding implementation which maps an _index changeset_ for `S` to `I~s~`.
+Hibernate Search already supports sharding and is able to perform a `Query` on multiple indexes, presenting them as a single virtual index. So what's missing is to plug such a sharding implementation which maps an _index changeset_ for `S` to +I~s~+.
 
 To implement this mapping, the sharding implementation will need a reference to the Infinispan hash function.
 
@@ -228,7 +228,7 @@ Compared to the `ClusteredQuery` design in Infinispan Query, this approach doesn
 
 ==== Master election
 
-In this model, there is no master election problem. There's a straight 1:1 function: for any `s`, `O~s~` also is `I~s~`.
+In this model, there is no master election problem. There's a straight 1:1 function: for any `s`, +O~s~+ also is +I~s~+.
 
 CAUTION: How does this play out with transient multi-owner states? Or no-owner states?
 
