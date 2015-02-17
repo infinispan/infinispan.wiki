@@ -237,6 +237,7 @@ CAUTION: How does this play out with transient multi-owner states? Or no-owner s
 We should replicate using async to replicas, this will speed things up significantly with only a small guarantee loss.
 Implementing this proposal offers a ratio cursor that can be moved by the user. The degenerated case of ratio = number of Infinispan segments means we have a single index.
 This is the current implementation: low locality rate, no parallelism on writers, great query performance.
+On the other spectrum, ratio = 1 means best case write but likely slower queries.
 
-The implementation is roughly done.
+The ratio implementation is roughly done.
 What is missing is the ability to pass to Hibernate Search the sharding strategy to do key to index affinity.
