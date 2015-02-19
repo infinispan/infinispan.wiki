@@ -17,30 +17,31 @@ The state file should be a property file with the following information:
 The runtime configuration should be stored in the format defined by the Infinispan configuration XSD
 
 ### Startup sequence
-if statedir != null {
-    check for state existence stored in statedir
-    set UUID of local node to stored value
-    start transport
-    wait for expected view
-    coordinator pushes configuration to all
-    send consistent hash
-    potentially stagger cache starts to avoid storm
-} else {
-    start transport
-    if !coordinator
-        send join request
-    else
-        wait for numInitialMembers to join
+    if statedir != null {
+        check for state existence stored in statedir
+        set UUID of local node to stored value
+        start transport
+        wait for expected view
+        coordinator pushes configuration to all
         send consistent hash
-}
+        potentially stagger cache starts to avoid storm
+    } else {
+        start transport
+        if !coordinator {
+            send join request
+        } else {
+            wait for numInitialMembers to join
+            send consistent hash
+        }
+    }
 
 ### Shutdown sequence
-for each running cache {
-    put cache in shutting down state
-    disallow new local ops/txs
-    optionally wait for pending ops/txs
-    send "ready to shutdown" to coord
-    coord sends ack and does not process any more CH updates
-    flush stores (passivation / async)
-}
-save state
+    for each running cache {
+        put cache in shutting down state
+        disallow new local ops/txs
+        optionally wait for pending ops/txs
+        send "ready to shutdown" to coord
+        coord sends ack and does not process any more CH updates
+        flush stores (passivation / async)
+    }
+    save state
