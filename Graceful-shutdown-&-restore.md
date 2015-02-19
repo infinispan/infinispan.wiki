@@ -1,3 +1,8 @@
+## Purpose
+Implementing graceful shutdown and restore is essential for a datagrid which needs to be "cycled" for maintenance:
+* shutdown: stop all nodes in a cluster in a safe way by persisting state and data
+* restore: restart the whole cluster, apply previous state and preload the data from the storage (no data loss)
+
 ### State configuration
 State configuration should be done at the GlobalConfiguration level. It should include the following settings:
 * a state directory, where state will be persisted
