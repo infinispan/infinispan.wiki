@@ -2,6 +2,7 @@
 Emmanuel Bernard
 
 This page came out of the clustering meeting and the discussions that happened 2015-02-11.
+Amended by a discussion with Stelios on the accumulator case.
 
 
 == Use cases for continuous query
@@ -82,6 +83,8 @@ we need to evaluate the query on the old value, evaluate the query on the new va
 
 * If the query on the old and new values both evaluate false, then the event is suppressed
 * If the query on the old and new values both evaluate true, then the event is suppressed
+** the event can likely be suppressed in the matching use case
+** the event is propagated in the aggregator / accumulator use case in some conditions (see next section)
 * If the query on the old value evaluates false and the query on the new value evaluates true,
   then a add event is sent by the converter
 * If the query on the old value evaluates true and the query on the new value evaluates false,
@@ -141,19 +144,42 @@ select key(user), user, transition() from User user where user.age >= 18 and use
 
 The `key` method returns the entry key.
 The `transition()` method returns an enum with the following semantic:
-`ADD`, `REMOVE`, `CLEAR`.
+`ADD`, `REMOVE`, `CLEAR`, `MODIFY`
 
 * `ADD` means the entry was not matching but now matches
 * `REMOVE` means the entry was matching but no longer matches
 * `CLEAR` an operation retry likely happened, so the intermediate state needs to be cleared
-
-Other names opened for discussion: `UP` / `DOWN`, `IN` / `OUT`, `JOINS`, `LEAVES`.
-I prefer `JOINS` / `LEAVES` to differentiate it from an entry event type.
+* `MODIFY` means the entry was and is still matching and that its state has evolved
 
 [NOTE]
 .TODO
 ====
 Clear should really not be returned by a "JP-QL" property, it's a global event.
+====
+
+Other names opened for discussion: `UP` / `DOWN`, `IN` / `OUT`, `JOINS`, `LEAVES`.
+I prefer `JOINS` / `LEAVES` to differentiate it from an entry event type.
+
+The `MODIFY` case is useful for accumulators.
+They need to know that even if the entity has not changed transition,
+its involved state has changed and the accumulator might need to adjust its counters.
+
+[NOTE]
+.TODO
+====
+Should all of the state changes trigger a `MODIFY` notification?
+
+I think we can restrict the generation of the `MODIFY` event to the following case.
+
+* If the projection from the old state and the projection from the new state return different values, send the `MODIFY` notification
+* If the projection from the old and new state return the same values, then suppress the `MODIFY` notification
+
+The rational is that the user is only interested in the state he projects.
+
+We could even restrict further the comparison to the state that is involving both `old(state)` and `new(state)` (see below).
+This needs to be thought further.
+
+The alternative is to ask the user if he wants the `MODIFY` notification per query via a query option.
 ====
 
 The user code needs to keep a set of matching users and update this set based on the transition flags.
@@ -176,9 +202,12 @@ select lap.driverId, new(lap.time), old(lap.time), transition() from Lap lap
 
 The user application would keep a sum of time and the number of laps per driver (Map<DriverId, Averager>).
 
-* Upon positive transition, `sum = sum + newLap.time; nbrOfLaps += 1;`
-* Upon negative transition, `sum = sum - oldLap.time; nbrOfLaps -= 1;`
+* Upon positive transition, `sum = sum + new(lap.time); nbrOfLaps += 1;`
+* Upon negative transition, `sum = sum - old(lap.time); nbrOfLaps -= 1;`
 * Upon clear transition, `sum = 0, nbrOfLaps = 0` for all drivers
+* Upon modify transition, `sum = sum + new(lap.time) - old(lap.time)`
+
+The modify case represents a correction of an existing lap.
 
 [NOTE]
 .TODO
@@ -189,6 +218,11 @@ In projection, `lap` would be equivalent to `new(lap)` unless it's a deletion.
 In which case it would be equivalent to `old(lap)`.
 Does that really works nicely?
 Should we have a `smart(lap)` to make it more explicit?
+
+An alternative is to not offer the new / old syntax in JP-QL but still offer access to the old and new state.
+The full projection of both the old and new state are returned in the `MODIFY` case.
+This might be a bit wasteful.
+`select lap.time, lap.driverId, transition() from Lap lap` would return two projected arrays: the old and the new state.
 ====
 
 === Why can't we expose accumulator operations in the DSL
