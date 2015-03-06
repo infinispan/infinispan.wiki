@@ -217,7 +217,7 @@ This way of handling failure means that clients will receive __at-least-once__ d
 
 === Ordering
 
-For Hot Rod caches, the ordering of events can only be guaranteed at the key level. In other words, if two events happen in parallel for the same key, the server can guarantee that it will be deliver them in an ordered manner. However, this order is not imposed by when the client receives the event, but rather by the message ID received as part of the event. Given two events for the same key, a higher message ID indicates a newer event.
+For Hot Rod caches, the ordering of events can only be guaranteed at the key level. In other words, if two events happen in parallel for the same key, the server can guarantee that it will be deliver them in an ordered manner.
 
 == Protocol enhancement details
 
