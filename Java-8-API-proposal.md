@@ -56,90 +56,166 @@ public interface FuntionalCache<K, V> {
     * take a Consumer lambda. This is an unfortunate side effect of Java's design 
     * decision not to treat `void` as an Object.
     */
-   <T> CompletableFuture<T> eval(K key, AccessMode mode, Function<Value<V>, T> f);
+   <T> CompletableFuture<T> eval(K key, AccessMode mode, 
+         ValueFunction<? super V, ? extends T> f);
 
-   // Generic method for evaluation a function over a number of elements.
-   // In the design of this method, it was very important to make sure that
-   // the function takes the value to be associated with that cache entry from
-   // the map passed in. Alternative solutions could involve passing in the
-   // key and the function itself looking up the entry in the map, but doing so
-   // means that each function references the full map and hence it'd bloat the
-   // function considerably when trying to serialize it.
-   //
-   // It is Ok for single key functions to reference an external value because
-   // it's only one entry involved, but when you have multiple entries, each
-   // function should only care about the value it needs, it doesn't need to
-   // know about all values.
-   //
-   // This method can be used to implement both Map's putAll and, with a
-   // little bit of tweaking, JCache's getAll.
-   //
-   // The reason why this method is so important, instead of letting the user
-   // iterate and call eval(K) is because internal components can decide how
-   // the execution should be done and do any necessary splitting to be as
-   // efficient as possible.
+   /**
+    * Evaluates a function against a collection of key/value pairs. The
+    * function is applied for each key in the collection, and the function
+    * takes the value passed in associated with the key, and a place-holder for
+    * for the current value associated with that key in the cache.
+    *
+    * The function signature has been designed in such way into order to make
+    * sure that it takes the value to be associated with that cache entry from
+    * the map passed in. Alternative designs could involve passing in the key
+    * and the function itself looking up the entry in the map, but doing so
+    * means that each function references the full map and hence it'd bloat the
+    * function considerably when trying to serialize it.
+    *
+    * It is Ok for single key functions to reference an external value because
+    * it's only one entry involved, but when you have multiple entries, each
+    * function should only care about the value it needs, it doesn't need to
+    * know about all values.
+    *
+    * This method can be used to implement both Map's putAll and, with a
+    * little bit of tweaking, JCache's getAll.
+    *
+    * The reason why this method is so important, instead of letting the user
+    * iterate and call eval(K) is because internal components can decide how
+    * the execution should be done and do any necessary splitting to be as
+    * efficient as possible.
+    */
    <T> Map<K, CompletableFuture<T>> evalAll(Map<? extends K, ? extends V> iter, AccessMode mode,
          ValueBiFunction<? super V, ? extends T> f);
 
-   // Clear the cache, a particular operation
+   /**
+    * Clears the cache, an operation that works on the cache as a whole.
+    * It could be implemented via `evalAll`, but implementations often have 
+    * a way to execute it in a much more efficient way than iterating over 
+    * each entry, hence keep it as a separate method.
+    */
    CompletableFuture<Void> clearAll();
 
-   // IMPORTANT:
-   // FunCache should not expose Stream instances externally because Stream methods
-   // are designed for collections that are not concurrently updated. Instead,
-   // we should select those functions that are most relevant for the end-user
+   // IMPORTANT: 
+   // FunctionalCache should not expose Stream instances externally because Stream 
+   // methods are designed for collections that are not concurrently updated. 
+   // Instead, we should select those functions that are most relevant for the end-user
    // use cases. This is exact same reason why ConcurrentHashMap does not expose
    // any Streams directly.
 
-   // Search function, return the first available non-null result of applying
-   // a given function on each element; skipping further search when a result
-   // is found.
-   //
-   // The search mode defines the scope of the search, whether keys only,
-   // values only, or both. If keys only are searched, value parameter is always null.
-   // If values only searched, keys is null.
-   //
-   // To avoid bloating the API with Optionals, and avoid the need to overload for
-   // different search types, Optional is reserved only for the return parameter,
-   // when the user can type safely determine whether the search found something
-   // or not.
+   /**
+    * Search function, return the first available non-null result of applying
+    * a given function on each element; skipping further search when a result
+    * is found.
+    *
+    * The search mode defines the scope of the search, whether keys only,
+    * values only, or both. If keys only are searched, value parameter is always null.
+    * If values only searched, keys is null.
+    *
+    * To avoid bloating the API with Optionals, and avoid the need to overload for
+    * different search types, Optional is reserved only for the return parameter,
+    * when the user can type safely determine whether the search found something
+    * or not.
+    */
    <T> CompletableFuture<Optional<T>> search(StreamMode mode,
          PairFunction<? super K, ? super V, ? extends T> f);
 
-   // Apply a fold function on all entries (e.g. can be used to calculate size).
-   // It differs with search in that the fold function gets applied to all
-   // elements in the cache, whereas search stops the moment the function returns
-   // non-null.
+   /**
+    * Apply a fold function on all entries (e.g. can be used to calculate size).
+    * It differs with search in that the fold function gets applied to all
+    * elements in the cache, whereas search stops the moment the function returns
+    * non-null.
+    */
    <T> CompletableFuture<T> fold(StreamMode mode, T z,
          PairBiFunction<? super K, ? super V, ? super T, ? extends T> f);
-
 }
 
-public interface Value<V> {
+@FunctionalInterface
+public interface ValueFunction<V, T> extends Function<Value<V>, T>, Serializable {}
 
+@FunctionalInterface
+public interface ValueBiFunction<V, T> extends BiFunction<V, Value<V>, T>, Serializable {}
+
+@FunctionalInterface
+public interface PairFunction<K, V, T> extends Function<Pair<K, V>, T>, Serializable  {}
+
+@FunctionalInterface
+public interface PairBiFunction<K, V, T1, T2> extends BiFunction<Pair<K, V>, T1, T2>, Serializable  {}
+
+public interface Value<V> {
+   /**
+    * Optional value. It'll return a non-empty value when the value is present,
+    * and empty when the value is not present.
+    */
    Optional<V> get();
 
-   // FIXME: setting value should fire modified/created listener events?
-
-   // Using Void returns instead of void in order to avoid, as much as possible,
-   // the need to add `Consumer` overloaded methods in FunCache
-
+   /**
+    * Set this value.
+    * 
+    * It returns 'Void' instead of 'void' in order to avoid, as much as possible, 
+    * the need to add `Consumer` overloaded methods in FunctionalCache.
+    */
    Void set(V value);
 
-   // Instead of creating set(Optional<V>...), add a simple remove() method that
-   // removes the value. This feels cleaner and less cumbersome than having to
-   // always pass in Optional to set()
+   /**
+    * Removes the value.
+    * 
+    * Instead of creating set(Optional<V>...), add a simple remove() method that
+    * removes the value. This feels cleaner and less cumbersome than having to 
+    * always pass in Optional to set()
+    */
    Void remove();
+}
 
+public static enum AccessMode {
+  READ_ONLY, READ_WRITE, WRITE_ONLY;
+}
+
+public static enum StreamMode {
+   KEYS_ONLY, VALUES_ONLY, KEYS_AND_VALUES
+}
+
+/**
+ * Represents an immutable key/value pair.
+ *
+ * This class has been designed for use with functional cache stream-like methods.
+ */
+public interface Pair<K, V> {
+   /**
+    * Optional key.
+    * It'll be empty when only iterating over cached values.
+    * It'll be non-empty when iterating over keys or both keys and values.
+    */
+   Optional<K> key();
+
+   /**
+    * Optional value.
+    * It'll be empty when only iterating over cached keys.
+    * It'll be non-empty when iterating over values or both keys and values.
+    */
+   Optional<V> value();
 }
 ```
 
+# [TODO] Proposal In Action
 
+# [TODO] Minimising disruption
+Keep all existing visitors as they are. Visitor related operations implemented as they are.
 
-# What happens with org.infinispan.Cache/org.infinispan.AdvancedCache API?
+# [TODO] What happens with org.infinispan.Cache/org.infinispan.AdvancedCache API?
+Deprecate but still usable, but functional cache must be able to provide most of the functionality.
 
-# What happens with Infinispan's Flags?
+# [TODO] What happens with Infinispan's Flags?
+Better flags needed. Private/public. Value porting ones.
 
-# How will you provide per-invocation expiration?
+# [TODO] How will you provide per-invocation expiration?
+Value porting flags.
 
-# Are there any dangers/pitfalls in this API?
+# [TODO] Are there any dangers/pitfalls in this API?
+Lambda's could capture big objects, which would affect serialization speed. Also, captured objects could be non-Serializable and hence it'd break at runtime. Users not forced to use FunctionalCache, so risks are minimal.
+
+# [TODO] Performance concerns
+We might implement some of the most used used caching operations directly in FunctionalCache, e.g. get(). However, this might only be done for performance reasons.
+
+# [TODO] Prototype
+Located in ..., please note that there implementation code would still need a lot of refactoring to be optimal and avoid duplication.
