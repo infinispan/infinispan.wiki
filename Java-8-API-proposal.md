@@ -1,6 +1,6 @@
 # WORK IN PROGRESS...
 
-Next major Infinispan version will be based on Java 8, which brings a lot of new functional programming features. This document describes a proposal for Infinispan to make the most of the Java 8 features and indirectly enable new use cases for Infinispan.
+Next major Infinispan version will be based on Java 8 which brings a lot of new functional programming features. This document describes a proposal for Infinispan to make the most of the Java 8 features and indirectly enable new use cases for Infinispan.
 
 # Background
 
@@ -22,7 +22,7 @@ A key factor here is that Java 8 functions/lambdas can be distributed if the fun
 
 This section focuses on what this Functional Cache API should look like to implement the operations exposed by Infinispan. The objective is for the Functional Cache API to be able to be used to expose the main contracts currently exposed by Infinispan including:
 * `java.util.concurrent.ConcurrentMap` (and by extension `java.util.Map`)
-* javax.cache.Cache
+* `javax.cache.Cache`
 
 The Functional Cache API should, as much as possible, allow for all operations exposed by `org.infinispan.AdvancedCache` to be exposed. Some of those though are rather SPI like operations, e.g. component registry related operations, and how to expose those in the future is TBD.
 
@@ -32,7 +32,7 @@ This Functional Cache API has been prototyped and it has been verified that it c
 
 At a glance, all the methods in this interface return `CompletableFuture<>`. The main reason for doing so is because for the big majority of use cases Infinispan is a distributed data structure, hence the vast majority of operations require to go remote to another node in the cluster or remote to some sort of persistence layer. Returning Java 8's CompletableFuture enables clients to behave more reactively, e.g. when the operation has completed, do the following..., instead of blocking for operations. 
 
-Even though we expose `CompletableFuture<>` instances externally, we will work to provide ways to avoid thread creation and context switching if the user will wait for the CompletableFuture<> to finish immediately. This can easily be done using tricks like the ones used by Infinispan's Flags.
+Even though we expose `CompletableFuture<>` instances externally, we will work to provide ways to avoid thread creation and context switching if the user will wait for the CompletableFuture<> to complete immediately. This can easily be done using tricks like the ones used by Infinispan's Flags.
 
 ```java
 /** 
@@ -184,7 +184,7 @@ public static enum StreamMode {
 /**
  * Represents an immutable key/value pair.
  *
- * This class has been designed for use with functional cache stream-like methods.
+ * This class has been designed for use with functional cache stream-like methods (search and fold).
  */
 public interface Pair<K, V> {
    /**
