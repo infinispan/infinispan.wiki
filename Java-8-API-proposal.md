@@ -20,13 +20,19 @@ A key factor here is that Java 8 functions/lambdas can be distributed if the fun
 
 # Proposal
 
-This section focuses on what such functional Cache API should look like to implement the operations exposed by Infinispan. This API has been prototyped and it has been verified that it can be used to implement the `java.util.Map` interface. 
+This section focuses on what this Functional Cache API should look like to implement the operations exposed by Infinispan. The objective is for the Functional Cache API to be able to be used to expose the main contracts currently exposed by Infinispan including:
+* `java.util.concurrent.ConcurrentMap` (and by extension `java.util.Map`)
+* javax.cache.Cache
 
-**NOTE**: Please note that more more methods will need adding to be able to fully expose all the contracts currently exposed. Also, some details have been removed from this API to make it more easily readable. The full API is available in the link provided in the prototype section.
+The Functional Cache API should, as much as possible, allow for all operations exposed by `org.infinispan.AdvancedCache` to be exposed. Some of those though are rather SPI like operations, e.g. component registry related operations, and how to expose those in the future is TBD.
 
-At a glance, all the methods in this interface return CompletableFuture<>. The main reason for doing so is because for the big majority of use cases Infinispan is a distributed data structure, hence the vast majority of operations require to go remote to another node in the cluster or remote to some sort of persistence layer. Returning Java 8's CompletableFuture enables clients to behave more reactively, e.g. when the operation has completed, do the following..., instead of blocking for operations. 
+This Functional Cache API has been prototyped and it has been verified that it can be used to implement the `java.util.Map` interface (see 'Proposal In Action' section).
 
-Even though we expose CompletableFuture<> instances externally, we will work to provide ways to avoid thread creation and context switching if the user will wait for the CompletableFuture<> to finish immediately. This can easily be done using tricks like the ones used by Infinispan's Flags.
+**NOTE**: More methods will need adding to be able to fully expose all the contracts currently exposed. Also, some details have been removed from this API to make it more easily readable. The full API is available in the link provided in the prototype section.
+
+At a glance, all the methods in this interface return `CompletableFuture<>`. The main reason for doing so is because for the big majority of use cases Infinispan is a distributed data structure, hence the vast majority of operations require to go remote to another node in the cluster or remote to some sort of persistence layer. Returning Java 8's CompletableFuture enables clients to behave more reactively, e.g. when the operation has completed, do the following..., instead of blocking for operations. 
+
+Even though we expose `CompletableFuture<>` instances externally, we will work to provide ways to avoid thread creation and context switching if the user will wait for the CompletableFuture<> to finish immediately. This can easily be done using tricks like the ones used by Infinispan's Flags.
 
 ```java
 /** 
@@ -197,25 +203,200 @@ public interface Pair<K, V> {
 }
 ```
 
-# [TODO] Proposal In Action
+# Proposal In Action
 
-# [TODO] Minimising disruption
-Keep all existing visitors as they are. Visitor related operations implemented as they are.
+The following code shows how the FunctionalCache API can be used to implement the java.util.Map:
 
-# [TODO] What happens with org.infinispan.Cache/org.infinispan.AdvancedCache API?
-Deprecate but still usable, but functional cache must be able to provide most of the functionality.
+```java
+private static class MapDecorator<K, V> implements java.util.Map<K, V> {
+   final FuntionalCache<K, V> cache;
 
-# [TODO] What happens with Infinispan's Flags?
-Better flags needed. Private/public. Value porting ones.
+   private MapDecorator(FuntionalCache<K, V> cache) {
+      this.cache = cache;
+   }
 
-# [TODO] How will you provide per-invocation expiration?
-Value porting flags.
+   @Override
+   public int size() {
+      // FIXME: Could be more efficient with a potential StreamMode.NONE
+      return await(cache.fold(StreamMode.KEYS_ONLY, 0, (p, t) -> t + 1));
+   }
 
-# [TODO] Are there any dangers/pitfalls in this API?
-Lambda's could capture big objects, which would affect serialization speed. Also, captured objects could be non-Serializable and hence it'd break at runtime. Users not forced to use FunctionalCache, so risks are minimal.
+   @Override
+   public boolean isEmpty() {
+      // Finishes early, as soon as an entry is found
+      return !await(cache.search(StreamMode.VALUES_ONLY,
+            (p) -> p.value().isPresent() ? true : null)
+      ).isPresent();
+   }
 
-# [TODO] Performance concerns
-We might implement some of the most used used caching operations directly in FunctionalCache, e.g. get(). However, this might only be done for performance reasons.
+   @Override
+   public boolean containsKey(Object key) {
+      return await(cache.eval(toK(key), READ_ONLY, e -> e.get().isPresent()));
+   }
 
-# [TODO] Prototype
-Located in ..., please note that there implementation code would still need a lot of refactoring to be optimal and avoid duplication.
+   @Override
+   public boolean containsValue(Object value) {
+      // Finishes early, as soon as the value is found
+      return await(cache.search(StreamMode.VALUES_ONLY,
+         (p) -> p.value().get().equals(value) ? true : null)
+      ).isPresent();
+   }
+
+   @Override
+   public V get(Object key) {
+      return await(cache.eval(toK(key), READ_ONLY, e -> e.get().orElse(null)));
+   }
+
+   @SuppressWarnings("unchecked")
+   private K toK(Object key) {
+      return (K) key;
+   }
+
+   @Override
+   public V put(K key, V value) {
+      return await(cache.eval(toK(key), READ_WRITE, v -> {
+         V prev = v.get().orElse(null);
+         v.set(value);
+         return prev;
+      }));
+   }
+
+   @Override
+   public V remove(Object key) {
+      return await(cache.eval(toK(key), READ_WRITE, v -> {
+         V prev = v.get().orElse(null);
+         v.remove();
+         return prev;
+      }));
+   }
+
+   @Override
+   public void putAll(Map<? extends K, ? extends V> m) {
+      Map<K, CompletableFuture<Object>> futures = cache.evalAll(m, WRITE_ONLY, (x, v) -> {
+         v.set(x);
+         return null;
+      });
+
+      // Wait for all futures to complete
+      await(CompletableFuture.allOf(
+         futures.values().toArray(new CompletableFuture[futures.size()])));
+   }
+
+   @Override
+   public void clear() {
+      await(cache.clearAll());
+   }
+
+   @Override
+   public Set<K> keySet() {
+      return await(cache.fold(StreamMode.KEYS_ONLY, new HashSet<>(), (p, set) -> {
+         set.add(p.key().get());
+         return set;
+      }));
+   }
+
+   @Override
+   public Collection<V> values() {
+      return await(cache.fold(StreamMode.VALUES_ONLY, new HashSet<>(), (p, set) -> {
+         set.add(p.value().get());
+         return set;
+      }));
+   }
+
+   @Override
+   public Set<Entry<K, V>> entrySet() {
+      return await(cache.fold(StreamMode.KEYS_AND_VALUES, new HashSet<>(), (p, set) -> {
+         set.add(new Entry<K, V>() {
+            @Override
+            public K getKey() {
+               return p.key().get();
+            }
+
+            @Override
+            public V getValue() {
+               return p.value().get();
+            }
+
+            @Override
+            public V setValue(V value) {
+               V prev = p.value().get();
+               cache.eval(p.key().get(), WRITE_ONLY, v -> v.set(value));
+               return prev;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+               if (o == this)
+                  return true;
+               if (o instanceof Map.Entry) {
+                  Map.Entry<?,?> e = (Map.Entry<?,?>)o;
+                  if (Objects.equals(p.key().get(), e.getKey()) &&
+                     Objects.equals(p.value().get(), e.getValue()))
+                     return true;
+               }
+               return false;
+            }
+
+            @Override
+            public int hashCode() {
+               return p.hashCode();
+            }
+         });
+         return set;
+      }));
+   }
+}
+
+public static <T> T await(CompletableFuture<T> cf) {
+   try {
+      return cf.get();
+   } catch (InterruptedException | ExecutionException e) {
+      throw new CacheException(e);
+   }
+}
+```
+
+# Decorators, decorators, decorators
+
+With the creation of `FunctionalCache`, we can finally separate what is it that Infinispan needs to implement to do its job, versus what is that we want to expose externally. So, once we have FunctionalCache, we will create a set of decorators for `java.util.Map`, `java.util.concurrent.ConcurrentMap` and `javax.cache.Cache`.
+
+Down the line, we'll be able to provide more decorators to keep counters in memory, implement distributed queues...etc.
+
+# Minimising disruption
+
+To start with, Infinispan's Cache API should still be usable, and its internal operations should continue to use the existing visitor architecture. Adding new API and changing the internals to only use new functional cache related visitor commands would be too much work to do in one go.
+
+# FAQs
+
+## What happens with `org.infinispan.Cache` API?
+
+Deprecate but still usable in Infinispan 8. Functional cache must be able to provide most of the functionality. If there's any method that cannot be provided by functional cache, it should be noted.
+
+## What happens with `org.infinispan.AdvancedCache` API?
+
+Should be deprecated and find a better place for the SPI methods that expose internals. Right now, it mixes both internal SPI-like operations and caching operations recently (e.g. metadata based cache operations).
+
+## What happens with Infinispan's Flags?
+
+We need better flag system that enables operations to be tweaked. Enums are still good for this but they need to be tweaked. Firstly, there needs to be a divide between internal and external flags. Then, we need to have flags that enable values to be passed in along with the flag, e.g. to be able to pass in things like expiration values.
+
+## How will you provide per-invocation expiration?
+
+New flag system should support value-bearing flags. We should also get rid of max idle expiration since it's very problematic and it's essentially broken (TODO: link jira).
+
+We want to avoid overloading methods as much as possible in FunctionalCache because it pollutes the API, hence why flags should provide a way to pass in optional parameters such as expiration.
+
+## Are there any performance concerns?
+
+Some of the most performance critical caching operations might be defined as they are within FunctionalCache, e.g. `get()`, but any such operations would only be implemented if strictly required from a performance perspective.
+
+Using functional cache APIs might have a slight increase in cost compared to the standard APIs, but down the line, they'll enable some interesting optimisations. For example:
+
+Given a Counter API, which exposes `increment` and `decrement` operations, the functions used to increment and decrement are `Commutative`, so this means that they can be executed in any other and the result will be the same. If the user could provide us with a flag indicating that the operation is commutative, we could apply both write functions in parallel.
+
+## Are there any dangers/pitfalls in this funtional cache API?
+Lambda's could capture big objects, which would affect serialization speed. Also, captured objects could be non-Serializable and hence it'd break at runtime. However, users not forced to use FunctionalCache, they can use the decorators to avoid the need to enter the functional cache space, so the risk is low.
+
+# Proposal prototype
+
+I've created a [java8](https://github.com/galderz/infinispan/tree/java8) branch containing the prototype done to study the viability of the API exposed. This [link](https://github.com/infinispan/infinispan/compare/master...galderz:java8) provides an overall view of all the code changes related to the prototype.
