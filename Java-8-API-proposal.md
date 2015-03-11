@@ -399,4 +399,4 @@ Lambda's could capture big objects, which would affect serialization speed. Also
 
 # Proposal prototype
 
-I've created a [java8](https://github.com/galderz/infinispan/tree/java8) branch containing the prototype done to study the viability of the API exposed. This [link](https://github.com/infinispan/infinispan/compare/master...galderz:java8) provides an overall view of all the code changes related to the prototype.
+I've created a [java8](https://github.com/galderz/infinispan/tree/z_java8) branch containing the prototype done to study the viability of the API exposed. This [link](https://github.com/infinispan/infinispan/compare/master...galderz:java8) provides an overall view of all the code changes related to the prototype.
