@@ -50,10 +50,7 @@ but already written data will not be removed.
 
 With eviction enabled, when a read operation does not find the key in memory, it will
 attempt to load the entry from the cache store and then store it in the data container.
-However, this cache store read + data container write is not atomic, so it can
-overwrite a newer value with an older one.
-If another operation removed the value, this will effectively revive it.
-TODO Create bug in JIRA
+This cache store read + data container write is atomic.
 
 
 If write-behind is enabled, writes are asynchronous and there is no feedback on whether
@@ -226,6 +223,7 @@ value from the shared store, all before the originator managed to update the val
 the store.
 If that happens, the node will keep the stale entry until it expires or there it is
 updated by another write operation.
+TODO Create bug in JIRA
 
 ==== External data store
 
