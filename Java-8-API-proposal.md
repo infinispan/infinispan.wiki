@@ -1,6 +1,7 @@
-# WORK IN PROGRESS...
-
 Next major Infinispan version will be based on Java 8 which brings a lot of new functional programming features. This document describes a proposal for Infinispan to make the most of the Java 8 features and indirectly enable new use cases for Infinispan.
+
+# Document history
+13/03/2015 - First draft
 
 # Background
 
@@ -14,7 +15,7 @@ The biggest problem of the Infinispan Cache API is that it mixes the API that is
 
 Java 8 enables functions/lambdas to be passed to methods, enabling behaviour to be passed in Infinispan. As a result of this, a core, distilled, functional cache API can be created that taking functions, can implement all of the operations exposed externally to the user. Such functional API would contain a subset of operations that enable Infinispan to expose multiple contracts such as `java.util.Map`, `java.util.concurrent.ConcurrentMap` or `javax.cache.Cache`.
 
-Apart from being able to have a distilled caching API or existing map-like data structures, Java 8 enables other data structures to more efficiently be implemented. For example, if exposing a numeric counter API, we could add two operations `increment` and `decrement` which work on a cached value, the first adding `1` to the value, and the second subtracting `1` from the value. In both cases, adding/substracting would be part of the behaviour passed in via lambda.
+Apart from being able to have a distilled caching API for existing map-like data structures, Java 8 enables other data structures to more efficiently be implemented. For example, if exposing a numeric counter API, we could add two operations `increment` and `decrement` which work on a cached value, the first adding `1` to the value, and the second subtracting `1` from the value. In both cases, adding/substracting would be part of the behaviour passed in via lambda.
 
 A key factor here is that Java 8 functions/lambdas can be distributed if the functional interfaces are made to extend Serializable, so we can actually distribute the behaviour. This is very important when trying to implement higher level data structures on top of Infinispan. For example, if adding to a queue, you'd only need to replicate the function that adds an element to the queue, rather than replicating the entire queue contents. In other words, Java 8 enables Infinispan to implement delta-aware data structures the proper way.
 
@@ -382,7 +383,7 @@ We need better flag system that enables operations to be tweaked. Enums are stil
 
 ## How will you provide per-invocation expiration?
 
-New flag system should support value-bearing flags. We should also get rid of max idle expiration since it's very problematic and it's essentially broken (TODO: link jira).
+New flag system should support value-bearing flags. We should also get rid of max idle expiration since it's very problematic and it's essentially broken (e.g. cache entry last update time not updated in persistent stores or in other nodes in the cluster, and doing so would slow things down a lot).
 
 We want to avoid overloading methods as much as possible in FunctionalCache because it pollutes the API, hence why flags should provide a way to pass in optional parameters such as expiration.
 
@@ -395,8 +396,13 @@ Using functional cache APIs might have a slight increase in cost compared to the
 Given a Counter API, which exposes `increment` and `decrement` operations, the functions used to increment and decrement are `Commutative`, so this means that they can be executed in any other and the result will be the same. If the user could provide us with a flag indicating that the operation is commutative, we could apply both write functions in parallel.
 
 ## Are there any dangers/pitfalls in this funtional cache API?
+
 Lambda's could capture big objects, which would affect serialization speed. Also, captured objects could be non-Serializable and hence it'd break at runtime. However, users not forced to use FunctionalCache, they can use the decorators to avoid the need to enter the functional cache space, so the risk is low.
+
+## What happens with RemoteCache?
+
+RemoteCache API needs a rethink as well because a lot of the methods it exposes do not work well in a remote environment, such as value-based comparisons, key/value/entry sets...etc. This API is likely to be different to the functional proposal above because whereas in embedded you'd pass a Java Lambda, in remote, you might want to execute something that's more portable language wise, e.g. Javascript.
 
 # Proposal prototype
 
-I've created a [java8](https://github.com/galderz/infinispan/tree/z_java8) branch containing the prototype done to study the viability of the API exposed. This [link](https://github.com/infinispan/infinispan/compare/master...galderz:java8) provides an overall view of all the code changes related to the prototype.
+I've created a [java8](https://github.com/galderz/infinispan/tree/z_java8) branch containing the prototype done to study the viability of the API exposed. This [link](https://github.com/infinispan/infinispan/compare/master...galderz:z_java8) provides an overall view of all the code changes related to the prototype.
