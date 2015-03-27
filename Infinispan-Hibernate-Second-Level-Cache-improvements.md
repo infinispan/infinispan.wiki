@@ -19,9 +19,9 @@ In the current set up, transactional Infinispan caches are needed when running H
 
 For a fully non-transactional implementation to work, the following use cases would need to be addressed:
 
-## Avoid updates overriding deletes
+## Avoid updates/inserts overriding deletes
 
-Once an entity/collection has been inserted, it can only be updated or deleted. Once it's deleted, it needs to be inserted again and hence it cannot be updated. Having tombstones within  Infinispan is one way to avoid this.
+Without transactions, tombstones are required to know that a cached entry has been deleted. If tombstones are implemented, metadata needs to be left around so that if an update/insert comes, we can detect whether they should be applied if they're more recent, or they should not apply if they're previous to the delete itself.
 
 ## Avoid older updates overriding newer updates
 
@@ -52,6 +52,8 @@ The way Infinispan 2LC implementation gets around this, while still using `putFo
 3. If the lock is acquired, it's allowed to put the data into the 2LC. If the lock is not acquired, the data cannot be put in the cache.
 
 If there's any updates to the entity/collection in the mean time, previously registered pending puts are invalidated, and as a result of that, acquiring the lock fails. These pending puts are stored in a local Infinispan cache with aggressive expiration settings, so that pending puts are removed in case there are any problems after registering them.
+
+The above scenario can't happen when the transactions are located in different nodes when using the default Infinispan 2LC configuration which configures entity/collection caches with `invalidation`. With invalidation, `putForExternalRead` operations are not sent around the cluster since there is nothing to invalidate. The data `putForExternalRead` puts in the cache is data that comes from the database. As a result of this, there's no such risk of storing stale data into another node remotely. However, if the 2LC entity/collection cache was configured to use replication or distribution, since `putForExternalRead` replicate asynchronously in these set ups, the risk would be there.
 
 There would not need to have this put from load validator if Infinispan's `put` was used instead of `putForExternalRead`, but for the vast majority of cases, `putForExternalRead` offers much better performance particularly for situations where data is simply loaded from the database and not updated nor removed.
 
