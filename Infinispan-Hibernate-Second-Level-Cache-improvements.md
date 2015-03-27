@@ -31,7 +31,7 @@ Once transactions are disabled, versioning information provided by the entity/co
 
 When running in a cluster, there's a possibility that an update might not be applied in all nodes. When that happens and transactions are enabled, there's a rollback phase that makes sure no such thing happens. With transactions disabled, there's no rollback phase. If the cache is synchronous, the caller would get a failure but it'd its responsibility to either retry the update or remove the entity/collection from the cache cluster wide, which could again be partially applied. If the cache was asynchronous, the failure would go unnoticed. So, the question would be, how would a node detect that when an entity/collection is retrieved from the cache, it's stale because the database contains a newer version? The cache is there to avoid having to go the database...
 
-# Better `putFromLoad` implementation
+# Improving `putFromLoad`
 
 One of the most complex areas within the current Infinispan-based Hibernate 2LC implementation is the `putFromLoad` validator which was added to solve [HHH-4520](https://hibernate.atlassian.net/browse/HHH-4520). Effectively, it validates whether entity/collection that has been read from the database can be allowed to be put in the cache, an operation commonly known as `putFromLoad`.
 
