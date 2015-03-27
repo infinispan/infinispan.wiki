@@ -1,3 +1,5 @@
+# WORK IN PROGRESS...
+
 This wiki contains ideas for improvement in the Infinispan-based Hibernate Second-Level Cache implementation that address both performance improvements and lacking functionality.
 
 # Local vs Clustered
