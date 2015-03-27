@@ -60,3 +60,18 @@ There would not need to have this put from load validator if Infinispan's `put` 
 Remember that the put from load validator is needed also for `read-only` entity/collections because they can be both inserted and deleted, and deletes can generate the problem explained above.
 
 In previous performance testing, this area appeared to be a performance hotspot and it has been since tweaked to perform better. The question here is whether there's a better way to get around this stale read issue, while keeping up good performance. Tombstones and comparison based on Hibernate-provided version information would avoid a stale read overriding a delete (tombstone), or a stale read overriding an newer version (versioning).
+
+# Remote Infinispan 2LC
+
+So far, Hibernate has talked to Infinispan using the embedded mode, where Infinispan keeps the cached data in the same JVM where Hibernate is running. However, for a while now there has been an alternative way to interact with Infinispan caches using remote APIs that allow data to be stored in a single Infinispan Server server, or cluster of them.
+
+There can be situations where accessing Infinispan 2LC remotely could be more suited that the current embedded way, for example:
+
+* When data is very big, much bigger than the capacity of the JVM where Hibernate is running and data is read intensive, having a separate Infinispan Server cluster as 2LC would be very useful by lowering the amount of load on the database.
+* For write heavy entities in a clustered set up, having to send SYNC invalidation messages around the cluster could be more expensive than simply talking to a single Infinispan Server instance that keeps the cache in-memory.
+* When you want to run application layer where Hibernate is located in multiple nodes that are not clustered. In this case, you can't have multiple local second level cache instances running because they won't be able to invalidate each other for example when data in the second level cache is updated. In this case, having a remote second level cache could be a way out to make sure your second level cache is always in a consistent state, will all nodes in the application layer pointing to it. 
+* Rather than having the second level cache in a remote server, you want to simply keep the cache in a separate VM still within the same machine. In this case you would still have the additional overhead of talking across to another JVM, but it wouldn't have the latency of across a network. The benefit of doing this is that:
+** Size the cache separate from the application, since the cache and the application server have very different memory profiles. One has lots of short lived objects, and the other could have lots of long lived objects.
+** To pin the cache and the application server onto different CPU cores (using numactl), and even pin them to different physically memory based on the NUMA nodes.
+
+Until recently, implementing a remote version of Infinispan 2LC had not been considered because Infinispan's Remote Cache's were missing near caching. Without it, each Infinispan read operation would have needed to be sent to the Infinispan Server(s), adding considerable latency to even the simplest of cache checks. However, Infinispan's Remote Cache recently had Near Caching added so that clients can keep small local caches client-side, with agressive eviction policies, that speed up remote data access while avoiding stale data by reacting to events coming from the Infinispan server. This significant improvement makes a remote Infinispan 2LC implementation a viable solution.
