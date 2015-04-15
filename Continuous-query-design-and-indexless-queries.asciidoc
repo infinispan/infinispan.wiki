@@ -240,3 +240,10 @@ in Infinispan 8's cycle.
 == TODO
 
 No longer use interval tree for boolean properties.
+
+== More reading
+
+On the full-text query front, a rather similar query indexing strategy has been implemented by Luwak on top of Lucene.
+It is worth looking at when we start addressing full-text continuous query.
+
+<http://blog.confluent.io/2015/04/13/real-time-full-text-search-with-luwak-and-samza/>
