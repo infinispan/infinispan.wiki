@@ -25,7 +25,8 @@ interface CacheStream<R> extends Stream<R> {
     // processing.  If the terminal operator has a short circuit this listener may never be called.
     CacheStream<R> segmentCompletionListener(SegmentCompletionListener listener);
     // When this is enabled keys or segments are not tracked and if a rehash occurs there may be some 
-    // data that is not processed or possibly duplicated.
+    // data that is not processed or possibly duplicated.  This will be faster in almost all cases but however
+    // doesn't guarantee correctness under node failure.
     CacheStream<R> disableRehashAware();
 }
 ```
