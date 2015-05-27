@@ -20,8 +20,8 @@ interface CacheStream<R> extends Stream<R> {
     // before the stream is processed to reduce overhead
     CacheStream<R> filterKeySegments(Set<Integer> segments);
     // Controls how many keys are returns from a remote node at at time.  Note this option is ignored for
-    // terminal operators that don't deal with keys (such as size)
-    CacheStream<R> distributedBatchSize(int batchSize);
+    // terminal operators that don't deal with keys (such as count).
+    CacheStream<R> distributedBatchSize(long batchSize);
     // Allows registration of a segment completion listener that is notified when a segment has completed
     // processing.  If the terminal operator has a short circuit this listener may never be called.
     CacheStream<R> segmentCompletionListener(SegmentCompletionListener listener);
