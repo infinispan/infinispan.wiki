@@ -33,7 +33,9 @@ interface CacheStream<R> extends Stream<R> {
 
 The filterKeySegments and filterKeys methods are done before sending anything remote to verify that the proper segments are requested and only keys from those owners are requested.  These methods are also utilized as a KeyFilter for the cache loader filter to prevent reading other keys if the loader supports a given filter.
 
-This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  All operations would be ran on the owner node for the given data.  Any exceptions or special cases are noted in the table below.  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic with entries would be returned.
+This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic with entries would be returned.  All operations would be normally performed on the node that owns the data.  There are a few exceptions below.
+
+### This table describes operations that are exceptions to the rule that all operations are performed remotely
 
 | Method | Behavior |
 |--------- | ------------ |
@@ -50,6 +52,7 @@ This new CacheStream would allow for all Stream methods except distinct and sort
 | max | This would keep track of the maximum entry by segment.  When segment(s) is completed it would send the highest entry for the given segments to the originator.  The originator would then find the highest entry to return. |
 | min | Same as max, but would find the minimal entry. |
 | noneMatch | Same as all match, but inverted |
+| peek | This method may require an extra method with an additional argument to run the consumer on the originator only? |
 | reduce | The combiner would be ran again on the originator for all the responses from the nodes |
 | skip | This would force sequential requests to various nodes for a segment until skip count was exhausted.  To be honest supporting this without sorting seems unneeded? |
 | sorted | This is not supported, yet! |
