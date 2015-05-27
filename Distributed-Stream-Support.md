@@ -22,7 +22,7 @@ interface CacheStream<R> extends Stream<R> {
     // terminal operators that don't deal with keys (such as size)
     CacheStream<R> distributedBatchSize(int batchSize);
     // Allows registration of a segment completion listener that is notified when a segment has completed
-    // processing and will not be requested again.
+    // processing.  If the terminal operator has a short circuit this listener may never be called.
     CacheStream<R> segmentCompletionListener(SegmentCompletionListener listener);
     // When this is enabled keys or segments are not tracked and if a rehash occurs there may be some 
     // data that is not processed or possibly duplicated.
