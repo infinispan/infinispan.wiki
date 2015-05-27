@@ -49,7 +49,7 @@ This new CacheStream would allow for all Stream methods except distinct and sort
 | findAny | Returns the first value that is found and immediately terminates.  Intermittently transmits which segments were found to be empty (if a value is not yet found). |
 | findFirst | Same as findAny|
 | flatMap | This is ran on each data owner node |
-| forEach | This method may require an extra method with an additional argument to run the consumer on the originator only? |
+| forEach | This method may require an extra method with an additional argument to run the consumer on the originator only?  Thinking this should be distributed only and if user wants local they can call .iterator().forEachRemaining() instead |
 | forEachOrdered | Same as forEach |
 | limit | This would require sequential requests for each node to verify that we haven't reached the limit yet.  This could be optimized depending on the terminator, but at this time is probably not needed.  Yet again is this that needed without sorting? |
 | map | This is ran on each data owner node |
