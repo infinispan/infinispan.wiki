@@ -62,7 +62,7 @@ Running the stream on each node independently is not that interesting.  The inte
 
 1. Determines what segments it must request from both the requested segments and keys (if neither is provided then all keys are considered)
 2. Depending on if parallel distribution is enabled it will either start local stream operations and if enabled will send a request to each node for the segments it owns.  If parallel distribution is disabled then the originator will send each request after each node has finished processing its data set.
-3. If a node was found to be suspect this node will keep track of each key it has processed for the given segment and subsequently send a request to the new owner asking for it to perform its operation again without those keys.
+3. If a node was found to be suspect this node will keep track of each key it has processed for the given segment and subsequently send a request to the new owner asking for it to perform its operation again without those keys.  Nodes that have partially retrieved segments would be prioritized first.
 
 ### Remote node steps:
 
