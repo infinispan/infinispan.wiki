@@ -4,7 +4,7 @@ As of Infinispan 7, we have support for distributed entry retrieval using the En
 # Proposal
 Infinispan 8 would add a new distributed based [stream](https://docs.oracle.com/javase/8/docs/api/java/util/stream/Stream.html) implementation.  Collections retrieved using keySet, entrySet and values would all support this.  
 
-Currently Infinispan returns a CloseableIteratorSet, CloseableIteratorCollection for the previously mentioned methods.  A new CacheSet or CacheCollection (names to be decided) would be returned instead.  These new collections would return an CacheStream (names to be decided) when either the stream or parallelStream method is invoked.
+Currently Infinispan returns a CloseableIteratorSet, CloseableIteratorCollection for the previously mentioned methods.  A new CacheSet or CacheCollection (names to be decided) would be returned instead.  These new collections would return a CacheStream (names to be decided) when either the stream or parallelStream method is invoked.
 
 This is a possible definition of the CacheStream interface.
 
