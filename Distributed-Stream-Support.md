@@ -31,8 +31,9 @@ The filterKeySegments and filterKeys methods are done before sending anything re
 
 This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  All operations would be ran on the owner node for the given data.  Any exceptions or special cases are noted in the table below.
 
-|| Method || Behavior ||
-| allMatch | he node(s) would return false immediately if an entry doesn't match, otherwise matching segments are transmitted to originator. |
+| Method | Behavior |
+|--------- | ------------ |
+| allMatch | The node(s) would return false immediately if an entry doesn't match, otherwise matching segments are transmitted to originator. |
 | anyMatch | The node(s) would return true immediately if an entry matches, otherwise non matching segments are transmitted to originator. |
 | collect | The combiner is additionally ran locally to combine the various results from each node. |
 | count | The node would return a long per segment instead of by key |
