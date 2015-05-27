@@ -12,11 +12,14 @@ This is a possible definition of the CacheStream interface.
 interface CacheStream<R> extends Stream<R> {
     // This would enable sending requests to all other remote nodes compared to one at a time
     CacheStream<R> parallelDistribution();
-    // Only segments in the set would be used
-    CacheStream<R> filterKeySegments(Set<Integer> segments);
-    // Not sure we can do generics here while supporting values collection
+    // Will only run the stream on the given keys.  This is done before the stream is distributed or any cache
+    // loader is used to reduce overhead as needed
     CacheStream<R> filterKeys(Set<?> keys);
-    // Controls how many keys are returned 
+    // Only entries that map to given segments are operated upon.  Similarly to filterKeys this is done 
+    // before the stream is processed to reduce overhead
+    CacheStream<R> filterKeySegments(Set<Integer> segments);
+    // Controls how many keys are returns from a remote node at at time.  Note this option is ignored for
+    // terminal operators that don't deal with keys (such as size)
     CacheStream<R> distributedBatchSize(int batchSize);
     // Allows registration of a segment completion listener that is notified when a segment has completed
     // processing and will not be requested again.
@@ -29,7 +32,7 @@ interface CacheStream<R> extends Stream<R> {
 
 The filterKeySegments and filterKeys methods are done before sending anything remote to verify that the proper segments are requested and only keys from those owners are requested.  These methods are also utilized as a KeyFilter for the cache loader filter to prevent reading other keys if the loader supports a given filter.
 
-This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  All operations would be ran on the owner node for the given data.  Any exceptions or special cases are noted in the table below.
+This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  All operations would be ran on the owner node for the given data.  Any exceptions or special cases are noted in the table below.  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic with entries would be returned.
 
 | Method | Behavior |
 |--------- | ------------ |
@@ -42,7 +45,7 @@ This new CacheStream would allow for all Stream methods except distinct and sort
 | findFirst | Same as findAny|
 | forEach | This method may require an extra method with an additional argument to run the consumer on the originator only? |
 | forEachOrdered | Same as forEach |
-| limit | |
+| limit | This would require sequential requests for each node to verify that we haven't reached the limit yet.  This could be optimized depending on the terminator, but at this time is probably not needed.  Yet again is this that needed without sorting? |
 | max | This would keep track of the maximum entry by segment.  When segment(s) is completed it would send the highest entry for the given segments to the originator.  The originator would then find the highest entry to return. |
 | min | Same as max, but would find the minimal entry. |
 | noneMatch | Same as all match, but inverted |
@@ -50,3 +53,21 @@ This new CacheStream would allow for all Stream methods except distinct and sort
 | skip | This would force sequential requests to various nodes for a segment until skip count was exhausted.  To be honest supporting this without sorting seems unneeded? |
 | sorted | This is not supported, yet! |
 | toArray | This is done locally only as we need to retrieve all values to populate it |
+
+## General Algorithm for Rehash Aware Stream
+Running the stream on each node independently is not that interesting.  The interesting part is how we track entries as they move between nodes due to the addition or removal of a new node.
+
+### Originator steps:
+
+1. Determines what segments it must request from both the requested segments and keys (if neither is provided then all keys are considered)
+2. Depending on if parallel distribution is enabled it will either start local stream operations and if enabled will send a request to each node for the segments it owns.  If parallel distribution is disabled then the originator will send each request after each node has finished processing its data set.
+3. If a node was found to be suspect this node will keep track of each key it has processed for the given segment and subsequently send a request to the new owner asking for it to perform its operation again without those keys.
+
+### Remote node steps:
+
+1. We obtain a Stream from the cache (Flag.LOCAL_MODE forced).
+2. We apply the given segment and/or key filter first.  Note that these are used on the originator to determine what nodes to request data from and then subsequently sent to target node to reduce data at the first possible step
+3. Assuming that fault tolerance is enabled and we are using a terminal operator that requires key knowledge (ie. convert, reduce), we add in a custom map method to turn the CacheEntry<K, V> into a Entry<K, CacheEntry<K, V>>.  This is important as all subsequent user provided operations are performed on the CacheEntry itself.  With this we can track what returned values belong to which key so we don't process duplicate keys.
+4. All subsequent user provided stream operations are performed.
+5. As values are found from the stream we send them back as they reach the buffer size (key aware terminal operators only).  See the above table for terminal operators that do not do this.
+6. If a rehash occurs in the middle that given segment is considered suspect and on the next response to the originator will be told of it being so.  The node that owned that segment may or may not send back values for keys that map to the given segment.
