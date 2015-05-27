@@ -10,8 +10,9 @@ This is a possible definition of the CacheStream interface.
 
 ```java
 interface CacheStream<R> extends Stream<R> {
-    // This would enable sending requests to all other remote nodes compared to one at a time
-    CacheStream<R> parallelDistribution();
+    // This would disable sending multiple requests at the same time, which would reduce memory usage on the 
+    // originator node as it has to keep intermediate data
+    CacheStream<R> sequentialDistribution();
     // Will only run the stream on the given keys.  This is done before the stream is distributed or any cache
     // loader is used to reduce overhead as needed
     CacheStream<R> filterKeys(Set<?> keys);
