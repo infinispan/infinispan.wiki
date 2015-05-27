@@ -33,9 +33,9 @@ interface CacheStream<R> extends Stream<R> {
 
 The filterKeySegments and filterKeys methods are done before sending anything remote to verify that the proper segments are requested and only keys from those owners are requested.  These methods are also utilized as a KeyFilter for the cache loader filter to prevent reading other keys if the loader supports a given filter.
 
-This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic with entries would be returned.  All operations would be normally performed on the node that owns the data.  There are a few exceptions below.
+This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic with entries would be returned.  All operations would be normally performed on the node that owns the data.
 
-### This table describes operations that are exceptions to the rule that all operations are performed remotely
+### This table is a brief description of what each operation would do
 
 | Method | Behavior |
 |--------- | ------------ |
@@ -44,11 +44,14 @@ This new CacheStream would allow for all Stream methods except distinct and sort
 | collect | The combiner is additionally ran locally to combine the various results from each node. |
 | count | The node would return a long per segment instead of by key |
 | distinct | This operation would be extremely costly in a distributed environment as all data up to that point of the stream must be read by a single node.  Due to the memory and performance constraints this method wouldn't be supported. |
+| filter | This is ran on each data owner node |
 | findAny | Returns the first value that is found and immediately terminates.  Intermittently transmits which segments were found to be empty (if a value is not yet found). |
 | findFirst | Same as findAny|
+| flatMap | This is ran on each data owner node |
 | forEach | This method may require an extra method with an additional argument to run the consumer on the originator only? |
 | forEachOrdered | Same as forEach |
 | limit | This would require sequential requests for each node to verify that we haven't reached the limit yet.  This could be optimized depending on the terminator, but at this time is probably not needed.  Yet again is this that needed without sorting? |
+| map | This is ran on each data owner node |
 | max | This would keep track of the maximum entry by segment.  When segment(s) is completed it would send the highest entry for the given segments to the originator.  The originator would then find the highest entry to return. |
 | min | Same as max, but would find the minimal entry. |
 | noneMatch | Same as all match, but inverted |
