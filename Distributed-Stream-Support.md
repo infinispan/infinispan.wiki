@@ -34,7 +34,7 @@ interface CacheStream<R> extends Stream<R> {
 
 The filterKeySegments and filterKeys methods are done before sending anything remote to verify that the proper segments are requested and only keys from those owners are requested.  These methods are also utilized as a KeyFilter for the cache loader filter to prevent reading other keys if the loader supports a given filter.
 
-This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic with entries would be returned.  All operations would be normally performed on the node that owns the data.
+This new CacheStream would allow for all Stream methods except distinct and sorted are not supported (distinct likely will never be supported and sorted will be added later).  The usefulness of the limit and skip intermediate operations are also dubious, since until sorted is implemented it would be non deterministic which entries would be returned.  All operations would be normally performed on the node that owns the data.
 
 ### This table is a brief description of what each operation would do
 
