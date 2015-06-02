@@ -82,7 +82,7 @@ Running the stream on each node independently is not that interesting.  The inte
 | iterator | Key | This operation does full tracking of keys and reports which keys have been processed intermittently controlled by the distributedBatchSize.  This operation guarantees that each value is ran at least once, unfortunately if a rehash occurs the operation could be ran more than 1 time per value.  Thus the originator will internally keep track of each key by segment to guarantee that a given key is not seen provided to the iterator more than once. |
 | max | Segment | This would keep track of the maximum entry by segment.  When segment(s) is completed it would send the highest entry for the given segments to the originator.  The originator would then find the highest entry to return. |
 | min | Segment | Same as max, but would find the minimal entry. |
-| noneMatch | Same as all match, but inverted |
+| noneMatch | Segment | Same as all match, but inverted |
 | reduce | Segment | The accumulator is ran until completion on each node.  If a rehash occurs in the middle the current results are abandoned.  A response is sent back to the originator that those segments were suspect and the stream operation(s) begins again.  A response is not generated until a topology is in place for the entire iteration.  The combiner is ran finally on the originator node for all of the results. |
 | spliterator | Key | This is not decided yet, but this may just use the iterator internally. |
 | toArray | Key | This would internally use a spliterator or iterator to retrieve the values and then finally process them into an array.  This terminal operator is only invoked locally. |
