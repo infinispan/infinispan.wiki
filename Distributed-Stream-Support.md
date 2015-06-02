@@ -87,3 +87,4 @@ Running the stream on each node independently is not that interesting.  The inte
 | reduce | Segment | The accumulator is ran until completion on each node.  If a rehash occurs in the middle the current results are abandoned.  A response is sent back to the originator that those segments were suspect and the stream operation(s) begins again.  A response is not generated until a topology is in place for the entire iteration.  The combiner is ran finally on the originator node for all of the results. |
 | spliterator | Key | This is not decided yet, but this may just use the iterator internally. |
 | toArray | Key | This would internally use a spliterator or iterator to retrieve the values and then finally process them into an array.  This terminal operator is only invoked locally. |
+
