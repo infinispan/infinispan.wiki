@@ -43,15 +43,15 @@ Running the stream on each node independently is not that interesting.  The inte
 
 1. Determines what segments it must request from both the requested segments and keys (if neither is provided then all keys are considered)
 2. Depending on if parallel distribution is enabled it will either start local stream operations and if enabled will send a request to each node for the segments it owns.  If parallel distribution is disabled then the originator will send each request after each node has finished processing its data set.
-3. If a node was found to be suspect this node will keep track of each key it has processed for the given segment and subsequently send a request to the new owner asking for it to perform its operation again without those keys.  Nodes that have partially retrieved segments would be prioritized first.
+3. If a node was found to be suspect this node will keep track of each key it has processed for the given segment and subsequently send a request to the new owner asking for it to perform its operation again without those keys.  Nodes that have partially retrieved segments may be prioritized first.
 
 ### Remote node steps:
 
 1. We obtain a Stream from the cache (Flag.LOCAL_MODE forced).
 2. We apply the given segment and/or key filter first.  Note that these are used on the originator to determine what nodes to request data from and then subsequently sent to target node to reduce data at the first possible step
-3. Assuming that fault tolerance is enabled and we are using a terminal operator that requires key knowledge (ie. convert, reduce), we keep track of a given key's value
+3. Assuming that fault tolerance is enabled and we are using a terminal operator that requires key knowledge (ie. convert, reduce), we keep track of a given key's value or segment.
 4. All subsequent user provided stream operations are performed.
-5. As values are found from the stream we send them back as they reach the buffer size (key aware terminal operators only).  See the above table for terminal operators that do not do this.
+5. As values are found from the stream we send them back as they reach the buffer size (key aware terminal operators only).  See the below table for terminal operators that do not do this.
 6. If a rehash occurs in the middle that given segment is considered suspect and on the next response to the originator will be told of it being so.  The node that owned that segment may or may not send back values for keys that map to the given segment.
 
 ### This table is a brief description of what each intermediate operation would do
