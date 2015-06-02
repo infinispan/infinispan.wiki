@@ -61,11 +61,11 @@ Running the stream on each node independently is not that interesting.  The inte
 | distinct | This operation would be extremely costly in a distributed environment as all data up to that point of the stream must be read by a single node.  Due to the memory and performance constraints this method wouldn't be supported. |
 | filter | This is ran on each data owner node |
 | flatMap | This is ran on each data owner node.  **EXCEPTION** This intermediate operator changes the behavior of the provided terminal operator to be Segment based tracking only.  This is a limitation due to the nature of returning multiple values possibly, making key tracking much more difficult.  This may be resolved by doing some multiple stream composition using ForkJoinPool, however this may come later. |
-| limit | This is not supported, yet! |
+| limit | This method is more useful when using an ORDERED stream, which will be added when sorted is supported. |
 | map | This is ran on each data owner node |
 | peek | Note this method is ran in the distributed environment, which may not be what is normally desired. |
-| skip | This is not supported, yet! |
-| sorted | This is not supported, yet! |
+| skip | This method is more useful when using an ORDERED stream, which will be added when sorted is supported.  See https://issues.jboss.org/browse/ISPN-4358 |
+| sorted | This is not supported, yet!  See  |
 
 ### This table is a brief description of what each terminal operation would do
 
