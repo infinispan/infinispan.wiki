@@ -78,8 +78,7 @@ Running the stream on each node independently is not that interesting.  The inte
 | findAny | Segment |Returns the first value that is returned.  If no value is found then those segments are marked as completed.  If a rehash occurs only the segments that were valid during the operation are completed and others are suspected. |
 | findFirst | Segment | Same as findAny |
 | forEach | Key | This operation does full tracking of keys and reports which keys have been processed intermittently controlled by the distributedBatchSize.  This operation guarantees that each value is ran at least once, unfortunately if a rehash occurs the operation could be ran more than 1 time per value. |
-| forEachOrdered | This operation is not yet supported, forEach should be used. |
-| forEachOrdered | This operation is not yet supported, forEach should be used. |
+| forEachOrdered | | This operation is not yet supported, forEach should be used. |
 | iterator | Key | This operation does full tracking of keys and reports which keys have been processed intermittently controlled by the distributedBatchSize.  This operation guarantees that each value is ran at least once, unfortunately if a rehash occurs the operation could be ran more than 1 time per value.  Thus the originator will internally keep track of each key by segment to guarantee that a given key is not seen provided to the iterator more than once. |
 | max | Segment | This would keep track of the maximum entry by segment.  When segment(s) is completed it would send the highest entry for the given segments to the originator.  The originator would then find the highest entry to return. |
 | min | Segment | Same as max, but would find the minimal entry. |
