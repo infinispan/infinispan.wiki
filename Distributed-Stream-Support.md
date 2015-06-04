@@ -84,6 +84,6 @@ Running the stream on each node independently is not that interesting.  The inte
 | min | Segment | Same as max, but would find the minimal entry. |
 | noneMatch | Segment | Same as all match, but inverted |
 | reduce | Segment | The accumulator is ran until completion on each node.  If a rehash occurs in the middle the current results are abandoned.  A response is sent back to the originator that those segments were suspect and the stream operation(s) begins again.  A response is not generated until a topology is in place for the entire iteration.  The combiner is ran finally on the originator node for all of the results. |
-| spliterator | Key | This is not decided yet, but this may just use the iterator internally. |
+| spliterator | Key | This initially would just use the iterator, however future improvements could be done to make this partition data by segment or node in the future. |
 | toArray | Key | This would internally use a spliterator or iterator to retrieve the values and then finally process them into an array.  This terminal operator is only invoked locally. |
 
