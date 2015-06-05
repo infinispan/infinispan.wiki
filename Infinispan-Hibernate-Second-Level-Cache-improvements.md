@@ -1,5 +1,7 @@
 # WORK IN PROGRESS...
 
+TODO: Add about ability to embed cache configurations directly within Hibernate properties. XML snippets?
+
 This wiki contains ideas for improvement in the Infinispan-based Hibernate Second-Level Cache implementation that address both performance improvements and lacking functionality.
 
 # Local vs Clustered
