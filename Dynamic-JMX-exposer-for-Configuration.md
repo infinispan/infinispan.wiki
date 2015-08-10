@@ -19,9 +19,11 @@ The newly created Dynamic MBean will be discovered by `ComponentsJmxRegistration
 # FAQ
 
 Q: Shouldn't we use `ResourceDMBean` directly?
+
 A: No. `ResourceDMBean` implementation is focused on invoking Managed Operation on a single class level. We need something more - we need to scan a bunch of configuration classes recursively.
 
 Q: Shouldn't we prepare metadata when parsing classes (using `ComponentMetadataPersister`)?
+
 A: We could but the parsing logic would have to fit into `ResourceDMBean` then and we would need to do a lot of code refactoring to support it. I'm not sure if it's worth it.
 
 [1] http://docs.oracle.com/cd/E19698-01/816-7609/6mdjrf83d/index.html
