@@ -73,7 +73,14 @@ The definition of stale read needs some clarification: the read can be considere
 
 These fixes incur some performance overhead compared to the previous implementation - we need two RPCs for each modification (read performance did not change). The second RPC in invalidation mode and for removals dist/repl mode is asynchronous (inserts and updates in invalidation mode are yet followed by PFER), dist/repl inserts/updates need the RPC synchronous since these are overwriting the old (stale) value.
 
-To be continued...
+## Invalidation-mode caches
+This implementation was build on top of existing PutFromLoadValidator code, and the idea how putFromLoad operation is checked against record stored in local 'pending puts' (PP) cache persists. Since after API changes for 5.0 we can use entity IDs as keys directly (without wrapping them along with origin type information), every entity/collection cache has now its own PP cache. In the past, the entry in PP contained just the records from the thread that's about to execute putFromLoad operation, now it contains also records for each invalidator. Each record is timestamped so that any leaked record can eventually expire.
+
+In order to implement above mentioned two phases, we have to inject custom interceptors that react on transaction being committed, for non-transactional caches we register a synchronization. This could be further optimized if there are multiple synchronizations for one transaction.
+
+## Replicated/distributed-mode caches: Tombstones
+
+TODO
 
 # Remote Infinispan 2LC
 
