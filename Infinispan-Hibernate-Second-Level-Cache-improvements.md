@@ -65,6 +65,16 @@ Remember that the put from load validator is needed also for `read-only` entity/
 
 In previous performance testing, this area appeared to be a performance hotspot and it has been since tweaked to perform better. The question here is whether there's a better way to get around this stale read issue, while keeping up good performance. Tombstones and comparison based on Hibernate-provided version information would avoid a stale read overriding a delete (tombstone), or a stale read overriding an newer version (versioning).
 
+# Consistency fixes
+
+The problem of keeping 2LC consistent (that means, not providing stale data after DB transaction has been committed) can be summarized into 'Do not give data that are about to be updated'. This requires that each write into DB is 'wrapped' - before the DB is committed, we must invalidate the old data (so that we don't present these after DB is committed) and disable any attempts to cache anything, and after the DB is committed we have to re-enable the caching again.
+
+The definition of stale read needs some clarification: the read can be considered stale when it happens after the DB is committed (you can find out by reading a non-cached entry from DB that was committed in the same transaction), or after the committing thread finishes the commit (that means after all synchronizations finish). When the cache is in invalidation mode (the PutFromLoadValidator-based strategies), all invalidations happen before the DB is committed, adhering to a more strict sense. In distributed/replicated modes (tombstones-based policies), we relax this a bit: while removals are executed before DB commits, updates keep the value and change it only from the synchronizations' afterCompletion. That decision can be revised yet.
+
+These fixes incur some performance overhead compared to the previous implementation - we need two RPCs for each modification (read performance did not change). The second RPC in invalidation mode and for removals dist/repl mode is asynchronous (inserts and updates in invalidation mode are yet followed by PFER), dist/repl inserts/updates need the RPC synchronous since these are overwriting the old (stale) value.
+
+To be continued...
+
 # Remote Infinispan 2LC
 
 So far, Hibernate has talked to Infinispan using the embedded mode, where Infinispan keeps the cached data in the same JVM where Hibernate is running. However, for a while now there has been an alternative way to interact with Infinispan caches using remote APIs that allow data to be stored in a single Infinispan Server server, or cluster of them.
