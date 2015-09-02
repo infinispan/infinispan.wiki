@@ -78,9 +78,20 @@ This implementation was build on top of existing PutFromLoadValidator code, and 
 
 In order to implement above mentioned two phases, we have to inject custom interceptors that react on transaction being committed, for non-transactional caches we register a synchronization. This could be further optimized if there are multiple synchronizations for one transaction.
 
-## Replicated/distributed-mode caches: Tombstones
+The original code was not invalidating anything when the entry was updated/inserted. As this can interact with concurrent removals, we have to invalidate the on every operation. The only exception is 'evict()' as this does not modify DB contents, therefore we can just remove the entry from cache.
+As we expect that the entity will be cached after update/insert, we schedule a PFER operation if the transaction succeeds. 
 
-TODO
+Complete region invalidation is based on timestamps: during the removal of entities, nothing can be cached, and after the invalidation ends, only those reads in transactions started after the invalidation has finished (removal on all nodes has been executed) can be cached again.
+
+## Replicated/distributed-mode caches: Tombstones
+The need for keeping separate cache for pending puts has led us to an idea of using expirable entries, called tombstones for marking entity removal from the cache. Initially I thought that writing a singleton entity to the cache instead of removal would fix the problem. It would truly disable any cache updates, but there's one glitch: it would disable them until tombstone expiration, which is usually unacceptably long time.
+
+Therefore, the tombstones are inserted before DB commit, and 'invalidated' after DB commit. If there are two concurrent removals, we have to track both of them in the tombstone and allow cache update on this entry only after all removals have finished^1^. For executing these merge (and other operations), we use `TombstoneCallInterceptor` which simulates the behaviour of PutKeyValueCommand with some added value.
+We don't use PFERs for updating the cache, but put a special `TombstoneUpdate` with all the flags as PFER but without the PFER flag (since Infinispan would not read an existing entry into command's invocation context if this had the PFER flag). `TombstoneUpdate` carries the new value and timestamp of transaction start - updates with timestamps lower than the last Tombstone timestamp (the last finished removal) are discarded.
+
+To be continued...
+
+^1^DB should prohibit two successful removes at the same time... or not?
 
 # Remote Infinispan 2LC
 
