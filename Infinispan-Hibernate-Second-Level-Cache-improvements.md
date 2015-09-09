@@ -4,6 +4,9 @@ TODO: Add about ability to embed cache configurations directly within Hibernate 
 
 This wiki contains ideas for improvement in the Infinispan-based Hibernate Second-Level Cache implementation that address both performance improvements and lacking functionality.
 
+# Known issues:
+https://issues.jboss.org/browse/ISPN-5720 putForExternalRead may not acquire lock in invalidation mode
+
 # Local vs Clustered
 
 The current implementation provides a single region factory implementation, `InfinispanRegionFactory`, regardless of whether Hibernate is clustered or not. To be able to address performance improvement in different scenarios, it would help to separate the region into two regions, once for local, single node, scenarios and another for clustered multi-node environments. By doing so, each region could make the most of each use case, e.g. 
@@ -59,11 +62,13 @@ For a fully non-transactional implementation to work, the following use cases wo
 
 Without transactions, tombstones are required to know that a cached entry has been deleted. If tombstones are implemented, metadata needs to be left around so that if an update/insert comes, we can detect whether they should be applied if they're more recent, or they should not apply if they're previous to the delete itself.
 
-**UPDATE**: Even if we know the version, it's not a guarantee that the DB transaction will succeed, so we can insert the entity only after the transaction is successful. We need to stop PFERs before the DB commit, so the version needs to be written (synchronously across cluster) before that. That leaves us this:
+**UPDATE**: Even if we know the version, it's not a guarantee that the DB transaction will succeed, so we can insert the entity only after the transaction is successful. We need^2^ to stop PFERs before the DB commit, so the version needs to be written (synchronously across cluster) before that. That leaves us this:
 * before DB commit, make actual and lower versions invalid
 * if TX succeeds, we may update (asynchronously) the value (if there was no other modification in the meantime)
 * if TX fails, we have to revert the invalidation
 If we don't update the value after tx, we've reduced the amount of RPCs needed to 1 (in successful case), but that one stored RPC will be executed by a PFER later, as we haven't cached the value in the first RPC.
+
+^2^ We need to stop them if we want the up-to-date reads even before the modifying transaction fully finishes. If we relax this demand, we could just update the value after the transaction (with a version check to prevent overwriting more recent value), and let putFromLoads do the same. Note that current consistency tests would not detect this.
 
 ## Avoid older updates overriding newer updates
 
