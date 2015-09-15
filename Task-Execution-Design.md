@@ -17,7 +17,7 @@ In the spirit of HotRod language-agnostic nature, we should not limit execution 
 * Optional flags to specify execution type (local, distributed, map/reduce)
 
 # Remote execution over REST
-* Invoke a GET on the URL http://server/rest/!/scriptname/cachename?param1=value1&param2=value2
+* Invoke a POST on the URL http://server/rest/!/scriptname/cachename?param1=value1&param2=value2
 * Invoke a POST on the URL http://server/rest/!/scriptname/cachename and pass any parameters in the request body.
 * Manipulate sync/async execution using the 'performAsync' header used by other ops
 * The returned value will use the request variant to perform conversion appropriately to the requested type (text/plain, application/octet-stream, application/xml, application/json, application/x-java-serialized-object)
