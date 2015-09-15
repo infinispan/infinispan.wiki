@@ -23,8 +23,11 @@ In the spirit of HotRod language-agnostic nature, we should not limit execution 
 * The returned value will use the request variant to perform conversion appropriately to the requested type (text/plain, application/octet-stream, application/xml, application/json, application/x-java-serialized-object)
 
 # Task manager
-* The task manager will be the main entry point for executing tasks
-* Tasks can be either scripts or deployed jars in the server
+* The task manager will be the main entry point for executing tasks and for retrieving execution history
+* Task execution is delegated to specific engines
+** Scripts will be handled by the existing ScriptManager
+** Server-deployed tasks will be handled by a DeployedTaskManager
+* The executor within which tasks are executed is global to all engines.
 * Track start/finish/what/who/where for tasks that have been executed. Store these in an internal, persistent cache which can be queried/filtered appropriately. Possibly have a limited retention.
 * Support aborting running jobs (best-effort, since it requires handling of InterruptedException in appropriate places. Badly-behaved tasks will not be stoppable until JVM termination).
 * Throttling ? (via some executor / thread priority modification)
