@@ -8,18 +8,17 @@ State configuration should be done at the GlobalConfiguration level. It should i
 * a state directory, where state will be persisted
 * the expected number of nodes in the cluster. State transfer will not initiate until all nodes have joined the cluster. The default is 0, which corresponds to the current behaviour.
 
-### Clustered configuration
-The clustered configuration is managed by the coordinator. On join, nodes retrieve the current configuration from the coordinator and override the user-provided configuration.
-
 ### Persistent State
-The persistent state will be stored in the state directory. State should consist of:
-* a state file
-* the runtime configuration (which might be different from the initial user-provided configuration)
-The state file should be a property file with the following information:
-* local node information (UUID, name)
-* cluster node information (count, UUIDS, names). 
-* cache information (name, consistent hash)
-The runtime configuration should be stored in the format defined by the Infinispan configuration XSD
+The persistent state will be stored in the state directory. State should consist of multiple state files: 
+* Global State File (___global.state)
+** localUUID
+* Per-cache State File (cachename.state)
+** hash.function = hash class name
+** hash.numOwners = number of owners in the hash
+** hash.numSegments = number of segments in the hash
+** hash.members = number of members in the hash
+** hash.member.n.uuid = the UUID of each member
+The state file will use the standard Java property file format for simplicity
 
 ### Startup sequence
     if statedir != null {
