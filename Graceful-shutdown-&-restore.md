@@ -11,13 +11,13 @@ State configuration should be done at the GlobalConfiguration level. It should i
 ### Persistent State
 The persistent state will be stored in the state directory. State should consist of multiple state files: 
 * Global State File (___global.state)
-** localUUID
+  * localUUID
 * Per-cache State File (cachename.state)
-** hash.function = hash class name
-** hash.numOwners = number of owners in the hash
-** hash.numSegments = number of segments in the hash
-** hash.members = number of members in the hash
-** hash.member.n.uuid = the UUID of each member
+  * hash.function = hash class name
+  * hash.numOwners = number of owners in the hash
+  * hash.numSegments = number of segments in the hash
+  * hash.members = number of members in the hash
+  * hash.member.n.uuid = the UUID of each member
 The state file will use the standard Java property file format for simplicity
 
 ### Startup sequence
