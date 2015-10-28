@@ -4,7 +4,7 @@ This however will change when Distributed Sorting is introduced.  The general id
 
 Even doing just a merge sort will not help with memory.  In actually it can be a bit worse because now each node could possibly run into OutOfMemory errors if they have cache stores that have more data than they could hold in memory.  Thus we need some way of using batched sizes to prevent this as well.  The distributedBatchSize is used to control how many sorted elements are retained at a time on each node before sending those batches to the originator.  This then requires each node to iterated upon a number of times equal to N / b times where N is the number of primary owned elements on that node and b is the batch size.
 
-### Local Node Sort Pseudo Code
+### Remote Node Sort Pseudo Code
 
     array = new Array[batchSize * 2]
     offset = 0
@@ -17,3 +17,23 @@ Even doing just a merge sort will not help with memory.  In actually it can be a
     }
 
 Then when the entries are used for a stream the array is sorted and only the elements up to batchSize are returned.  Subsequent iterations only add an element to the array if the element is larger than the last element from the last batch.
+
+The local coordinator holds all the responses from the various nodes including itself with a BoundedQueue which blocks that thread until it has sent all of its responses.
+
+### Coordinator Sort
+
+    array = new Array[nodeCount]
+    nodeReturnedLastValue = null
+    
+    method getNext
+    if nodeReturnedLastValue == null
+        offset = 0
+        foreach node
+            array[offset++] = node.queue.next
+        sort array
+    else
+        array[0] = nodeReturnedLastValue.queue.next
+        sort array
+
+    nodeReturnedLastValue = node where value originated
+    return array[0]
