@@ -4,7 +4,11 @@ This however will change when Distributed Sorting is introduced.  The general id
 
 Even doing just a merge sort will not help with memory.  In actually it can be a bit worse because now each node could possibly run into OutOfMemory errors if they have cache stores that have more data than they could hold in memory.  Thus we need some way of using batched sizes to prevent this as well.  The distributedBatchSize is used to control how many sorted elements are retained at a time on each node before sending those batches to the originator.  This then requires each node to iterated upon a number of times equal to N / b times where N is the number of primary owned elements on that node and b is the batch size.
 
-### Remote Node Sort Pseudo Code
+## Non Rehash
+
+Below is the pseudo code for the remote and coordinator side sorting for use when doing a sort when rehash is not supported.
+
+### Remote Node Sort
 
     array = new Array[batchSize * 2]
     offset = 0
@@ -42,3 +46,7 @@ The local coordinator holds all the responses from the various nodes including i
 
     nodeReturnedLastValue = node where value originated
     return array[completedNodes]
+
+## Rehash sort
+
+Rehash sort is quite a bit similar to the non rehash.
