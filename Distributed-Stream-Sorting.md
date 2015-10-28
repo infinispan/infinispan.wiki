@@ -24,6 +24,7 @@ The local coordinator holds all the responses from the various nodes including i
 
     array = new Array[nodeCount]
     nodeReturnedLastValue = null
+    completedNodes = 0
     
     method getNext
     if nodeReturnedLastValue == null
@@ -32,8 +33,12 @@ The local coordinator holds all the responses from the various nodes including i
             array[offset++] = node.queue.next
         sort array
     else
-        array[0] = nodeReturnedLastValue.queue.next
-        sort array
+        value = nodeReturnedLastValue.queue.next
+        if value != null
+            array[completedNodes] = nodeReturnedLastValue.queue.next
+            sort array
+        else
+            completedNodes++
 
     nodeReturnedLastValue = node where value originated
-    return array[0]
+    return array[completedNodes]
