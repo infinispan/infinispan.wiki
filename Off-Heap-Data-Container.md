@@ -2,6 +2,6 @@ Currently the data container that holds all of the entries in memory stores them
 
 The easiest way to avoid these performance issues is to not store these entries in the Java Heap.  Easier said than done!  Below you will find a few ways that you could do this
 
-1. Use a third party tool to implement DataContainer (ie. MapDB, ChronicleMap etc.) - http://stackoverflow.com/questions/7705895/is-there-a-open-source-off-heap-cache-solution-for-java
+1. Use a third party tool to implement DataContainer (ie. MapDB, ~~ChronicleMap~~ etc.) - http://stackoverflow.com/questions/7705895/is-there-a-open-source-off-heap-cache-solution-for-java
 2. Allow for data container to store nothing and only ever go to Store.  Then we could utilize something like SIFS using a filesystem pointing to ramcache
 3. Implement our own using netty as a an example of how to do the memory allocations.
