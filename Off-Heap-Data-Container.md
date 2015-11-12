@@ -10,5 +10,5 @@ The easiest way to avoid these performance issues is to not store these entries 
 
 ### Write skew check
 Currently this relies on object instance equality
-### Atomic Map (might be fixable)
-This updates instance directly
+### Atomic Map
+This updates instance directly, thus ICE factory update has to make a new instance.  Also proxy requires some additional changes.
