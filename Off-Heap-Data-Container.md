@@ -8,7 +8,7 @@ The easiest way to avoid these performance issues is to not store these entries 
 
 # Things that seem incompatible
 
-1. Write skew check
+### Write skew check
 Currently this relies on object instance equality
-2. Atomic Map (might be fixable)
+### Atomic Map (might be fixable)
 This updates instance directly
