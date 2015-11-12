@@ -5,3 +5,10 @@ The easiest way to avoid these performance issues is to not store these entries 
 1. Use a third party tool to implement DataContainer (ie. MapDB, ~~ChronicleMap~~ etc.) - http://stackoverflow.com/questions/7705895/is-there-a-open-source-off-heap-cache-solution-for-java
 2. Allow for data container to store nothing and only ever go to Store.  Then we could utilize something like SIFS using a filesystem pointing to ramcache
 3. Implement our own using netty as a an example of how to do the memory allocations.
+
+# Things that seem incompatible
+
+1. Write skew check
+Currently this relies on object instance equality
+2. Atomic Map (might be fixable)
+This updates instance directly
