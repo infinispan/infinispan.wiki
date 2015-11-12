@@ -6,11 +6,13 @@ The easiest way to avoid these performance issues is to not store these entries 
 2. Allow for data container to store nothing and only ever go to Store.  Then we could utilize something like SIFS using a filesystem pointing to ramcache
 3. Implement our own using netty as a an example of how to do the memory allocations.
 
-# Things that seem incompatible
+# Things that are incompatible
 
 ### Write skew check
 Currently this relies on object instance equality
 ### Atomic Map
-This updates instance directly, thus ICE factory update has to make a new instance.  Also proxy requires some additional changes.
+This updates instance directly, thus ICE factory update has to make a new instance.  Also proxy requires some additional changes.  This doesn't seem to work properly also because of Read Committed below...
 ### Class Resolver
 Can't figure out quite yet how to get the class loader to work properly with new DBContainer
+### Read Committed
+Read committed cannot be used since everything is serialized when stored.  Only repeatable read may be used.  This is besides the fact that read committed has issues in a DIST cache anyways.
