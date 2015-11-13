@@ -43,3 +43,17 @@ Benchmark|                      (cacheName)|   Mode|  Cnt|         Score|       
 ---------|---------------------------------|--------|----|--------------|-----------|--------|--
 |IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  20555714.561| ± 274213.492|  ops/s|
 IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   1318669.580| ±  17467.592|  ops/s|
+
+## SFS perf
+Result: 74038.493 ±(99.9%) 1512.844 ops/s [Average]
+  Statistics: (min, avg, max) = (42949.523, 74038.493, 81948.143), stdev = 6405.476
+  Confidence interval (99.9%): [72525.649, 75551.337]
+
+
+# Run complete. Total time: 00:13:36
+
+Benchmark|                      (cacheName)|   Mode|  Cnt|         Score|        Error|  Units|
+---------|---------------------------------|--------|----|--------------|-----------|--------|--
+IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  774529.207| ± 12164.148|  ops/s|
+IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   74038.493| ±  1512.844|  ops/s|
+
