@@ -31,3 +31,13 @@ IspnBenchmark.testGet           nonTxCache  thrpt  200  1657296.817 ± 26651.726
 IspnBenchmark.testPutImplicit   nonTxCache  thrpt  200   251528.669 ±  3849.842  ops/s
 
 ## No MapDB perf
+Result: 1318669.580 ±(99.9%) 17467.592 ops/s [Average]
+  Statistics: (min, avg, max) = (1043144.741, 1318669.580, 1453850.008), stdev = 73958.877
+  Confidence interval (99.9%): [1301201.989, 1336137.172]
+
+
+# Run complete. Total time: 00:13:35
+
+Benchmark                      (cacheName)   Mode  Cnt         Score        Error  Units
+IspnBenchmark.testGet           nonTxCache  thrpt  200  20555714.561 ± 274213.492  ops/s
+IspnBenchmark.testPutImplicit   nonTxCache  thrpt  200   1318669.580 ±  17467.592  ops/s
