@@ -28,7 +28,7 @@ Result: 251528.669 ±(99.9%) 3849.842 ops/s [Average]
 
 Benchmark|                      (cacheName)|   Mode|  Cnt|        Score|       Error|  Units|
 ---------|---------------------------------|--------|----|--------------|-----------|--------|--
-IspnBenchmark.testGet|           nonTxCache|  thrpt  200|  1657296.817| ± 26651.726|  ops/s|
+IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  1657296.817| ± 26651.726|  ops/s|
 IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   251528.669| ±  3849.842|  ops/s|
 
 ## No MapDB perf
