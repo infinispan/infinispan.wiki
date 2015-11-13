@@ -26,7 +26,8 @@ Result: 251528.669 ±(99.9%) 3849.842 ops/s [Average]
 
 # Run complete. Total time: 00:13:36
 
-Benchmark                      (cacheName)   Mode  Cnt        Score       Error  Units
+Benchmark|                      (cacheName)|   Mode|  Cnt|        Score|       Error|  Units|
+-----------------------------------------------------------------------------------------
 IspnBenchmark.testGet|           nonTxCache|  thrpt  200|  1657296.817| ± 26651.726|  ops/s|
 IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   251528.669| ±  3849.842|  ops/s|
 
@@ -38,6 +39,7 @@ Result: 1318669.580 ±(99.9%) 17467.592 ops/s [Average]
 
 # Run complete. Total time: 00:13:35
 
-Benchmark                      (cacheName)   Mode  Cnt         Score        Error  Units
+Benchmark|                      (cacheName)|   Mode|  Cnt|         Score|        Error|  Units|
+-----------------------------------------------------------------------------------------
 |IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  20555714.561| ± 274213.492|  ops/s|
 IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   1318669.580| ±  17467.592|  ops/s|
