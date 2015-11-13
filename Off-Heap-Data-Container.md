@@ -18,28 +18,43 @@ Can't figure out quite yet how to get the class loader to work properly with new
 Read committed cannot be used since everything is serialized when stored.  Only repeatable read may be used.  This is besides the fact that read committed has issues in a DIST cache anyways.
 
 
-## Map DB perf
+## Map DB array perf
 Result: 251528.669 ±(99.9%) 3849.842 ops/s [Average]
   Statistics: (min, avg, max) = (204159.349, 251528.669, 271807.636), stdev = 16300.471
   Confidence interval (99.9%): [247678.827, 255378.510]
 
 
-# Run complete. Total time: 00:13:36
+Run complete. Total time: 00:13:36
 
 Benchmark|                      (cacheName)|   Mode|  Cnt|        Score|       Error|  Units|
 ---------|---------------------------------|--------|----|--------------|-----------|--------|--
 IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  1657296.817| ± 26651.726|  ops/s|
 IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   251528.669| ±  3849.842|  ops/s|
 
-## No MapDB perf
+## MapDB Direct perf
+
+Result: 106203.466 ±(99.9%) 1703.474 ops/s [Average]
+  Statistics: (min, avg, max) = (86628.725, 106203.466, 117797.812), stdev = 7212.614
+  Confidence interval (99.9%): [104499.992, 107906.939]
+
+
+Run complete. Total time: 00:13:37
+
+Benchmark|                      (cacheName)|   Mode|  Cnt|        Score|       Error|  Units|
+---------|---------------------------------|--------|----|--------------|-----------|--------|--
+IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  1608557.747| ± 21212.189|  ops/s|
+IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   106203.466| ±  1703.474|  ops/s|
+
+
+## Master perf
 Result: 1318669.580 ±(99.9%) 17467.592 ops/s [Average]
   Statistics: (min, avg, max) = (1043144.741, 1318669.580, 1453850.008), stdev = 73958.877
   Confidence interval (99.9%): [1301201.989, 1336137.172]
 
 
-# Run complete. Total time: 00:13:35
+Run complete. Total time: 00:13:35
 
-Benchmark|                      (cacheName)|   Mode|  Cnt|         Score|        Error|  Units|
+Benchmark|                      (cacheName)|   Mode|  Cnt|        Score|       Error|  Units|
 ---------|---------------------------------|--------|----|--------------|-----------|--------|--
 |IspnBenchmark.testGet|           nonTxCache|  thrpt|  200|  20555714.561| ± 274213.492|  ops/s|
 IspnBenchmark.testPutImplicit|   nonTxCache|  thrpt|  200|   1318669.580| ±  17467.592|  ops/s|
@@ -50,7 +65,7 @@ Result: 74038.493 ±(99.9%) 1512.844 ops/s [Average]
   Confidence interval (99.9%): [72525.649, 75551.337]
 
 
-# Run complete. Total time: 00:13:36
+Run complete. Total time: 00:13:36
 
 Benchmark|                      (cacheName)|   Mode|  Cnt|         Score|        Error|  Units|
 ---------|---------------------------------|--------|----|--------------|-----------|--------|--
