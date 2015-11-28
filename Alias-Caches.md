@@ -10,7 +10,7 @@ It is configured only with the name of a cache to which it will act as delegate.
 == Configuration
 The declarative configuration, common to both embedded and server, is as follows:
 
-'<alias-cache name="alias-cache-name" delegate-cache="delegate-cache-name" />
+'&lt;alias-cache name="alias-cache-name" delegate-cache="delegate-cache-name" /&gt;
 
 The programmatic configuration, for embedded mode, is as follows:
 
