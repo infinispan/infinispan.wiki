@@ -1,0 +1,6 @@
+Multi tenancy design
+====================
+
+1. Current implementation
+
+Currently in Infinispan 8/9 we have some sort of multi tenancy implementation - multiple `CacheContainer`s in [Infinispan Subsystem](https://github.com/infinispan/infinispan/blob/278597ce4864e9e857ef5ab2650af5c08badae9d/server/integration/infinispan/src/main/resources/schema/jboss-infinispan-core_8_2.xsd#L39-L39).
