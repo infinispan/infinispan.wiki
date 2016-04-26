@@ -1,12 +1,14 @@
 Multi tenancy design
 ====================
 
-1. Current implementation
+Current implementation
+~~~~~~~~~~~~~~~~~~~~~~
 
 Currently in Infinispan 8/9 we have some sort of multi tenancy implementation - multiple `CacheContainer`s in https://github.com/infinispan/infinispan/blob/278597ce4864e9e857ef5ab2650af5c08badae9d/server/integration/infinispan/src/main/resources/schema/jboss-infinispan-core_8_2.xsd#L39-L39[Infinispan Subsystem]. The problematic part is in Infinispan Endpoint, which expects https://github.com/infinispan/infinispan/blob/614e35f3927f2c73b4d24703ef1d9ba0dd40fb39/server/integration/endpoint/src/main/resources/schema/jboss-infinispan-endpoint_8_0.xsd#L26-L26[a single CacheContainer per Protocol Server].
 
 In other words - it is possible to have a multi tenant Hotrod server now, but each `CacheContainer` would have to be served on separate port.
 
-2. Endpoint implementation proposal
+Endpoint implementation proposal
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
