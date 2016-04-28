@@ -13,6 +13,7 @@ The scope of the changes
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 Our standard use cases don't need to be extended with multi tenancy. It is only a matter of implementing this functionality on server side. Having said that, the changes should be limited to:
+
 * Hot Rod Server - it needs to serve data for multiple tenants on a single endpoint
 * Hot Rod Protocol - it needs to be able to set current tenant
 * Hot Rod Clients - they need to support changes in the protocol
