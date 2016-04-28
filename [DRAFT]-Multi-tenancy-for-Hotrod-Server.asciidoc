@@ -5,7 +5,16 @@ Currently in Infinispan 8/9 we have some sort of multi tenancy implementation - 
 
 In other words - it is possible to have a multi tenant Hotrod server now, but each `CacheContainer` would have to be served on separate port.
 
-Endpoint implementation proposal
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The Core doesn't support multi tenancy as well (only because of symmetry it parses configuration file which looks like server side xml and it really can't handle multiple `cache-container` elements).
+
+Finally the Hot Rod protocol also assumes that it connects to a Cache Container.
+
+The scope of the changes
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Our standard use cases don't need to be extended with multi tenancy. It is only a matter of implementing this functionality on server side. Having said that, the changes should be limited to:
+* Hot Rod Server - it needs to serve data for multiple tenants on a single endpoint
+* Hot Rod Protocol - it needs to be able to set current tenant
+* Hot Rod Clients - they need to support changes in the protocol
 
 
