@@ -67,18 +67,26 @@ Server side configuration will look like this:
 
 ```
 
+The Hot Rod client configuration will contain new property called `tenant`. Since tenant doesn't have to be the same as SNI Host Name, when encryption is used, both `sniHostName` and `tenant` would need to be specified. Here is an example:
 
+```
+ builder
+   .tenant("hotrod1")
+   .security()
+      .ssl()
+      .sslContext(cont)
+      .sniHostName("sni")
+      .enable();
+```
 
-The Protocol Server is based on Netty and the processing pipeline looks like this:
+Implementation details
+~~~~~~~~~~~~~~~~~~~~~~
+
+The router will be bootstrapped the same way as all other Protocol Servers - using Netty. It will use the following pipeline:
 
 ```
 +--------------------+
 |      Request       |
-+--------------------+
-          |
-          V
-+--------------------+
-|       Stats        |
 +--------------------+
           |
           V
@@ -88,30 +96,13 @@ The Protocol Server is based on Netty and the processing pipeline looks like thi
           | We need to assume that from this point, we will be able
           V    to read the content. Up to this point it can be encrypted.
 +--------------------+
-|      Decoder       |
-|     (inbound)      |
+|       Router       | 
 +--------------------+
-          |
-          V
+          | After the router decided where to send incoming message
+          V     it sill attach Protocol Server's handlers below.
 +--------------------+
-|      Encoder       |
-|    (outbound)      |
-+--------------------+
-          |
-          V
-+--------------------+
-|      Logging       |
-+--------------------+
-          |
-          V
-+--------------------+
-|   Authentication   |
-+--------------------+
-          |
-          V
-+--------------------+
-|      Handler       |
-| (Hot Rod commands) |
+|   Chosen server    |
+|   handler stack    |
 +--------------------+
           |
           V
@@ -120,5 +111,16 @@ The Protocol Server is based on Netty and the processing pipeline looks like thi
 +--------------------+
 ```
 
+The router will determine target tenant based on its own protocol (we can not use Hot Rod here since the router should have no knowledge about encryption used in Hot Rod server; we also can not use only SNI since not all tenants will use SSL). 
 
+Note that existing Protocol Server would need to be adjusted to support this - they should not start the server if there is no host/port binding. They should start Cache Managers instead.
+
+The protocol will need to operate on 2 layers - TCP (for hotrod server) and HTTP (for REST). Router's TCP protocol will use similar approach to Hot Rot protocol but will contain only one command - `switch-to-tenant`. Each client of a multi tenant Hot Rod server will be required to send proper routing information in order to communicate with the server. Otherwise an exception will be thrown. REST version of the protocol will use path based routing (which is the most convenient for most of the users and might be easily used in OpenShift). Memcached is currently out of scope for this feature.
+
+Challenges and open questions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* How to dynamically add a new Protocol Server to existing configuration? Can we use DMR for this?
+* Should we allow switching tenant once the client was started? How does this should work together with Near Caching (I'm assuming we should flush everything)?
+* How to protect against scanning for non-protected tenants in Cloud Environment?
 
