@@ -25,6 +25,60 @@ Our standard use cases don't need to be extended with multi tenancy (library mod
 * Hot Rod Clients - they need to be able to switch to different tenant
 * Rest and Hot Rod protocol. Memcached server will throw unsupported exceptions since we don't hear about many uses of that configuration
 
+The implementation - Multi Tenant Router
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The main idea for the implementation is to create another layer on the top of Protocol Servers (REST, Hot Rod), which is responsible for routing requests to proper server. The Protocol Server is based on Netty and the processing pipeline looks like this:
+
+```
++--------------------+
+|      Request       |
++--------------------+
+          |
+          V
++--------------------+
+|       Stats        |
++--------------------+
+          |
+          V
++--------------------+
+|        SNI         |
++--------------------+
+          | We need to assume that from this point, we will be able
+          V    to read the content. Up to this point it can be encrypted.
++--------------------+
+|      Decoder       |
+|     (inbound)      |
++--------------------+
+          |
+          V
++--------------------+
+|      Encoder       |
+|    (outbound)      |
++--------------------+
+          |
+          V
++--------------------+
+|      Logging       |
++--------------------+
+          |
+          V
++--------------------+
+|   Authentication   |
++--------------------+
+          |
+          V
++--------------------+
+|      Handler       |
+| (Hot Rod commands) |
++--------------------+
+          |
+          V
++--------------------+
+|     Exception      |
++--------------------+
+```
+
 
 
 
