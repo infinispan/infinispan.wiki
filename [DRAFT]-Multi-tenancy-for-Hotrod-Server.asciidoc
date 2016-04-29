@@ -1,21 +1,30 @@
+Context
+~~~~~~~
+
+In cloud enabled environments it would be beneficial to run Infinispan as a Service. Unfortunately current implement lacks multi tenancy and requires spinning separate Hot Rod server per tenant. 
+
+This design doc addresses those concerns and the implementation should allow running Infinispan in the Cloud and serving data for multiple tenants.
+
 Current implementation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Currently in Infinispan 8/9 we have some sort of multi tenancy implementation - multiple `CacheContainer`s in https://github.com/infinispan/infinispan/blob/278597ce4864e9e857ef5ab2650af5c08badae9d/server/integration/infinispan/src/main/resources/schema/jboss-infinispan-core_8_2.xsd#L39-L39[Infinispan Subsystem]. The problematic part is in Infinispan Endpoint, which expects https://github.com/infinispan/infinispan/blob/614e35f3927f2c73b4d24703ef1d9ba0dd40fb39/server/integration/endpoint/src/main/resources/schema/jboss-infinispan-endpoint_8_0.xsd#L26-L26[a single CacheContainer per Protocol Server].
+Currently in Infinispan 8/9 we have some sort of multi tenancy implementation - multiple `cache-containers`s in https://github.com/infinispan/infinispan/blob/278597ce4864e9e857ef5ab2650af5c08badae9d/server/integration/infinispan/src/main/resources/schema/jboss-infinispan-core_8_2.xsd#L39-L39[Infinispan Subsystem]. The problematic part is Infinispan Endpoint, which expects https://github.com/infinispan/infinispan/blob/614e35f3927f2c73b4d24703ef1d9ba0dd40fb39/server/integration/endpoint/src/main/resources/schema/jboss-infinispan-endpoint_8_0.xsd#L26-L26[a single cache-container per server].
 
-In other words - it is possible to have a multi tenant Hotrod server now, but each `CacheContainer` would have to be served on separate port.
+In other words - it is possible to have a multi tenant Hot Rod server now, but each `cache-container` would have to be served on separate port.
 
-The Core doesn't support multi tenancy as well (only because of symmetry it parses configuration file which looks like server side xml and it really can't handle multiple `cache-container` elements).
+Core Infinispan doesn't support multi tenancy (because of symmetry, it parses configuration file which looks like server side xml and it really can't handle multiple `cache-container` elements).
 
-Finally the Hot Rod protocol also assumes that it connects to a Cache Container.
+Finally the Hot Rod protocol also assumes that it connects to a single `cache-container`.
 
 The scope of the changes
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Our standard use cases don't need to be extended with multi tenancy. It is only a matter of implementing this functionality on server side. Having said that, the changes should be limited to:
+Our standard use cases don't need to be extended with multi tenancy (library mode). It is only a matter of implementing this functionality on server side. Having said that, the changes should be limited to:
 
 * Hot Rod Server - it needs to serve data for multiple tenants on a single endpoint
-* Hot Rod Protocol - it needs to be able to set current tenant
-* Hot Rod Clients - they need to support changes in the protocol
+* Hot Rod Clients - they need to be able to switch to different tenant
+* Rest and Hot Rod protocol. Memcached server will throw unsupported exceptions since we don't hear about many uses of that configuration
+
+
 
 
