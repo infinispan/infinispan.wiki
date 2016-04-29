@@ -25,10 +25,50 @@ Our standard use cases don't need to be extended with multi tenancy (library mod
 * Hot Rod Clients - they need to be able to switch to different tenant
 * Rest and Hot Rod protocol. Memcached server will throw unsupported exceptions since we don't hear about many uses of that configuration
 
-The implementation - Multi Tenant Router
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The implementation idea - Multi Tenant Router
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The main idea for the implementation is to create another layer on the top of Protocol Servers (REST, Hot Rod), which is responsible for routing requests to proper server. The Protocol Server is based on Netty and the processing pipeline looks like this:
+The main idea for the implementation is to create another layer on the top of Protocol Servers (REST, Hot Rod), which is responsible for routing requests to proper server. The router will be attached to endpoint (instead of Protocol Server) and will accept incoming requests and forward them to proper server.
+
+Implementing the Router as a new server has also the advantage that we will be able to be configuration wise backwards compatible. In other words, the administrators will still be able to attach Protocol Server to the endpoint as they did prior to Infinispan 9.
+
+Configuration
+~~~~~~~~~~~~~
+
+Server side configuration will look like this:
+
+```
+<subsystem xmlns="urn:infinispan:server:endpoint:9.0">
+   <!-- note, no socket binding! -->
+   <hotrod-connector name="hotrod1" cache-container="default">
+      ...
+   </hotrod-connector>
+   <hotrod-connector name="hotrod2" cache-container="default">
+      ...
+   </hotrod-connector>
+   <!-- additional name attribute and also, no binding -->
+   <rest-connector name="rest1" cache-container="default" />
+   <rest-connector name="rest2" cache-container="default" />
+   <rest-connector cache-container="default" />
+   <router-connector socket-binding="router">
+      <servers>
+         <hotrod name="hotrod1" />
+         <hotrod name="hotrod1" />
+         <rest name="rest1" />
+         <rest name="rest2" />
+      <servers>
+      <!-- we need to support SNI here, explained why below -->
+      <encryption security-realm="other">
+         <sni host-name="sni" security-realm="other" />
+         <sni host-name="sni2" security-realm="other2" />
+      </encryption>
+   </router>
+</subsystem>
+
+```
+
+
+The Protocol Server is based on Netty and the processing pipeline looks like this:
 
 ```
 +--------------------+
@@ -78,7 +118,6 @@ The main idea for the implementation is to create another layer on the top of Pr
 |     Exception      |
 +--------------------+
 ```
-
 
 
 
