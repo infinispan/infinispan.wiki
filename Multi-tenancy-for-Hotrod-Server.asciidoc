@@ -116,6 +116,24 @@ Note that existing Protocol Servers would need to be adjusted to support the rou
 
 The router protocol will need to operate on 2 layers - TCP (for hotrod server) and HTTP (for REST). Router's TCP protocol will use similar approach to Hot Rot protocol but will contain only one command - `switch-to-tenant`. Each client of a multi tenant Hot Rod server will be required to send proper `switch-to-tenant` command in order to start communicating with the server. Otherwise an exception will be thrown. REST version of the protocol will use path based routing (which is the most convenient for most of the users and might be easily used in OpenShift). Memcached is currently out of scope for this feature.
 
+Alternative approach
+~~~~~~~~~~~~~~~~~~~~
+
+Embed routing logic into the Hot Rod, REST and Memcached (to be considered if it's worth it) servers.
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This approach would require modifying `ProtocolServer` and its configuration (`ProtocolServerConfiguration`) and putting multiple `EmbeddedCacheManager`s into it. We would also need to put additional `RoutingHandler` into the Netty configuration which would select proper `CacheManager` for the client. Each Multi Tenant `CacheManager` would possibly share the same transport (this is the easiest way for implementing it). 
+
+What do we gain by this?
+
+* We won't introduce another component on server side
+* The implementation will be simpler
+
+What are the pain points?
+
+* We will have `if(isMultiTenant())` statements all over the place
+* Since we host multiple `CacheContainer`s inside a single `ProtocolServer`, using different configuration (e.g. container 1 uses SSL whereas container 2 does not) might be problematic.
+
 Questions to confirm
 ~~~~~~~~~~~~~~~~~~~~
 
