@@ -1,3 +1,6 @@
+This design doc is out of date - please refer to [package documentation](https://github.com/rvansa/infinispan/blob/ISPN-6645/core/src/main/java/org/infinispan/scattered/package-info.java)
+ that's part of [preview PR #4458](https://github.com/infinispan/infinispan/pull/4458).
+
 ## Idea
 Distributed caches have fixed owners for each key. Operations where originator is one of the owners require less messages (and possibly less roundtrips), so let's make the originator always the owner. In case of node crash, we can retrieve the data by inspecting all nodes.
 
