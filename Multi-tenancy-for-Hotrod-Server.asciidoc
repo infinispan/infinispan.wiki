@@ -16,8 +16,8 @@ Core Infinispan doesn't support multi tenancy (because of symmetry, it parses co
 
 Finally the Hot Rod protocol also assumes that it connects to a single `cache-container`.
 
-The scope of the changes
-~~~~~~~~~~~~~~~~~~~~~~~~
+Scope of changes
+~~~~~~~~~~~~~~~~
 
 Our standard use cases don't need to be extended with multi tenancy (library mode). It is only a matter of implementing this functionality on the server side. Having said that, the changes should be limited to:
 
