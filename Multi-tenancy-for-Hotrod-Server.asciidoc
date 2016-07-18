@@ -109,13 +109,15 @@ The router will be bootstrapped the same way as all other Protocol Servers - usi
 +--------------------+
 ```
 
-The router will determine target tenant based on SNI host name. Use cases without SSL are currently out of scope and if implemented in the future - will require additional operation in the Hot Rod Protocol.
+For HotRod, the router will determine target tenant based on SNI host name. Use cases without SSL are currently out of scope and if implemented in the future - will require additional operation in the Hot Rod Protocol.
 
 The router implementation for REST protocol will use Path prefixes. There is also possibility to use `host` header but currently it's out of the scope.
 
 Memcached and WebSocket are out of the scope.
 
 Note that existing Protocol Servers would need to be adjusted to support the router - they should not start the Netty server if there is no host/port binding. They should start Cache Managers instead.
+
+Note that this effectively means that each type of Protocol Server will spin up its own Router.
 
 Alternative approach
 ~~~~~~~~~~~~~~~~~~~~
