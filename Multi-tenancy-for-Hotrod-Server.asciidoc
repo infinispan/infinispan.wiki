@@ -22,8 +22,8 @@ The scope of the changes
 Our standard use cases don't need to be extended with multi tenancy (library mode). It is only a matter of implementing this functionality on the server side. Having said that, the changes should be limited to:
 
 * Hot Rod Server - it needs to serve data for multiple tenants on a single endpoint
-* Hot Rod Clients - they need to be able to switch to different tenant
-* Rest and Hot Rod protocol. Memcached server will throw unsupported exceptions since we don't hear about many uses who use that configuration
+* Hot Rod Clients - they need to be able to connect to different tenant
+* Rest and Hot Rod protocol. Memcached server and Web Socket servers are out of the scope.
 
 The implementation idea - Multi Tenant Router
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -66,11 +66,10 @@ Server side configuration will look like this:
 </subsystem>
 ```
 
-The Hot Rod client configuration will contain new property called `tenant`. Since tenant doesn't have to be the same as SNI Host Name, when encryption is used, both `sniHostName` and `tenant` would need to be specified. Here is an example:
+The Hot Rod client will use TLS/SSL SNI mechanism to inform the server about chosen tenant. Here is an example:
 
 ```
  builder
-   .tenant("hotrod1") //new configuration method
    .security()
       .ssl()
       .sslContext(cont)
@@ -110,11 +109,13 @@ The router will be bootstrapped the same way as all other Protocol Servers - usi
 +--------------------+
 ```
 
-The router will determine target tenant based on its own protocol (We can not use Hot Rod Protocol because the router needs to figure out to which server forward commands - this decision needs to be taken even before sending Hot Rod Ping; SNI-based only routing still won't work - we would need to enforce all our clients to use SSL). 
+The router will determine target tenant based on SNI host name. Use cases without SSL are currently out of scope and if implemented in the future - will require additional operation in the Hot Rod Protocol.
+
+The router implementation for REST protocol will use Path prefixes. There is also possibility to use `host` header but currently it's out of the scope.
+
+Memcached and WebSocket are out of the scope.
 
 Note that existing Protocol Servers would need to be adjusted to support the router - they should not start the Netty server if there is no host/port binding. They should start Cache Managers instead.
-
-The router protocol will need to operate on 2 layers - TCP (for hotrod server) and HTTP (for REST). Router's TCP protocol will use similar approach to Hot Rot protocol but will contain only one command - `switch-to-tenant`. Each client of a multi tenant Hot Rod server will be required to send proper `switch-to-tenant` command in order to start communicating with the server. Otherwise an exception will be thrown. REST version of the protocol will use path based routing (which is the most convenient for most of the users and might be easily used in OpenShift). Memcached is currently out of scope for this feature.
 
 Alternative approach
 ~~~~~~~~~~~~~~~~~~~~
@@ -138,8 +139,12 @@ Questions to confirm
 ~~~~~~~~~~~~~~~~~~~~
 
 * Perhaps we can enforce all our clients to use SSL+SNI? If so - the routing protocol could be removed.
+** Update: Yes, we would like to enforce all clients to use SSL+SNI for now (possibly we adjust this in the future)
 * How to dynamically add a new Protocol Server to existing configuration? Does current implementation support this?
+** Yes, DMR supports it
 * Should we allow switching tenant once the client was started? How does this should work together with Near Caching (I'm assuming we should flush everything)?
+** Currently out of the scope
 * How to protect against scanning for non-protected tenants in Cloud Environment? This could be potentially used as an attack vector.
+** Since we use HTTPS, we should be good here
 
 
