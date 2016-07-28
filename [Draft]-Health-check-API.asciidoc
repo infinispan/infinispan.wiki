@@ -63,7 +63,7 @@ $curl -XGET 'http://localhost:9990/_health'
       },
     ],
     "log: {
-      "tail": "... very long log tail ..."
+      "tail": "... very long log tail ... \n ... and another line goes here ... \n ... json spec does not allow multiple lines ..."
     }
   }
 }
