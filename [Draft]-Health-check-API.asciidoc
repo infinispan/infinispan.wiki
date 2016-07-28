@@ -1,0 +1,4 @@
+Introduction
+============
+
+There are multiple scenarios when monitoring cluster health is crucial. A common example is using Infinispan together with monitoring and log management platform (Kibana, Splink, Zabbix etc). Another interesting example is the Cloud. Health check is often required to plug an instance into a load balancer (in Kubernetes this is called [Readiness Probe](http://kubernetes.io/docs/user-guide/production-pods/#liveness-and-readiness-probes-aka-health-checks)). Finally, the health check API is used for a [Kubernetes Rolling update](http://kubernetes.io/docs/user-guide/rolling-updates/) procedure which is a necessary for implementing Infinispan Rolling Upgrades.
