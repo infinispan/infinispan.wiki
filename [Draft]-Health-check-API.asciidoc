@@ -2,3 +2,87 @@ Introduction
 ============
 
 There are multiple scenarios when monitoring cluster health is crucial. A common example is using Infinispan together with monitoring and log management platform (Kibana, Splink, Zabbix etc). Another interesting example is the Cloud. Health check is often required to plug an instance into a load balancer (in Kubernetes this is called http://kubernetes.io/docs/user-guide/production-pods/#liveness-and-readiness-probes-aka-health-checks[Readiness probe]. Finally, the health check API is used for a http://kubernetes.io/docs/user-guide/rolling-updates[Kubernetes Rolling update] procedure which is a necessary for implementing Infinispan Rolling Upgrades (see https://issues.jboss.org/browse/ISPN-6673[ISPN-6673])
+
+How others implemented it
+=========================
+
+.Elasticsearch
+----
+$curl -XGET 'http://localhost:9200/_cluster/health?pretty=true'
+{
+  "cluster_name" : "testcluster",
+  "status" : "green",
+  "timed_out" : false,
+  "number_of_nodes" : 2,
+  "number_of_data_nodes" : 2,
+  "active_primary_shards" : 5,
+  "active_shards" : 10,
+  "relocating_shards" : 0,
+  "initializing_shards" : 0,
+  "unassigned_shards" : 0,
+  "delayed_unassigned_shards": 0,
+  "number_of_pending_tasks" : 0,
+  "number_of_in_flight_fetch": 0,
+  "task_max_waiting_in_queue_millis": 0,
+  "active_shards_percent_as_number": 100
+}
+----
+
+.Spring Actuator metrics
+----
+$curl -XGET 'http://localhost:8080/metrics'
+{
+    "counter.status.200.root": 20,
+    "counter.status.200.metrics": 3,
+    "counter.status.200.star-star": 5,
+    "counter.status.401.root": 4,
+    "gauge.response.star-star": 6,
+    "gauge.response.root": 2,
+    "gauge.response.metrics": 3,
+    "classes": 5808,
+    "classes.loaded": 5808,
+    "classes.unloaded": 0,
+    "heap": 3728384,
+    "heap.committed": 986624,
+    "heap.init": 262144,
+    "heap.used": 52765,
+    "nonheap": 0,
+    "nonheap.committed": 77568,
+    "nonheap.init": 2496,
+    "nonheap.used": 75826,
+    "mem": 986624,
+    "mem.free": 933858,
+    "processors": 8,
+    "threads": 15,
+    "threads.daemon": 11,
+    "threads.peak": 15,
+    "threads.totalStarted": 42,
+    "uptime": 494836,
+    "instance.uptime": 489782,
+    "datasource.primary.active": 5,
+    "datasource.primary.usage": 0.25
+}
+----
+
+.ZooKeeper
+----
+$ echo mntr | nc localhost 2185
+
+              zk_version  3.4.0
+              zk_avg_latency  0
+              zk_max_latency  0
+              zk_min_latency  0
+              zk_packets_received 70
+              zk_packets_sent 69
+              zk_outstanding_requests 0
+              zk_server_state leader
+              zk_znode_count   4
+              zk_watch_count  0
+              zk_ephemerals_count 0
+              zk_approximate_data_size    27
+              zk_followers    4                   - only exposed by the Leader
+              zk_synced_followers 4               - only exposed by the Leader
+              zk_pending_syncs    0               - only exposed by the Leader
+              zk_open_file_descriptor_count 23    - only available on Unix platforms
+              zk_max_file_descriptor_count 1024   - only available on Unix platforms
+----
