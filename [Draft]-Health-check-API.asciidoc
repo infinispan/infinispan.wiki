@@ -3,6 +3,29 @@ Introduction
 
 There are multiple scenarios when monitoring cluster health is crucial. A common example is using Infinispan together with monitoring and log management platform (Kibana, Splink, Zabbix etc). Another interesting example is the Cloud. Health check is often required to plug an instance into a load balancer (in Kubernetes this is called http://kubernetes.io/docs/user-guide/production-pods/#liveness-and-readiness-probes-aka-health-checks[Readiness probe]. Finally, the health check API is used for a http://kubernetes.io/docs/user-guide/rolling-updates[Kubernetes Rolling update] procedure which is a necessary for implementing Infinispan Rolling Upgrades (see https://issues.jboss.org/browse/ISPN-6673[ISPN-6673])
 
+Use cases
+=========
+
+The health check API should resolve the following use cases:
+* Monitoring tools which could use REST interface
+* Monitoring tools which could CLI
+* The Rolling upgrade procedure with Kubernetes (Readiness and liveness probes)
+
+Exposed properties
+==================
+
+The health check API should expose:
+* number of machines in the cluster
+* cluster name
+* overall cluster status (`RED` (cluster broken), `GREEN` (everything ok) and `YELLOW` (operating but rebalance is in progress, don't change the nodes))
+* per cache status
+* log tail (last X lines)
+
+The implementation
+==================
+
+The implementation will be based on MBean which will be exposed using different options. The RESTful endpoint will be registered to the server Management Interface (default port 9990). A library mode could possibly use https://jolokia.org/[Jolokia] or http://docs.spring.io/spring-boot/docs/current/reference/html/production-ready-metrics.html[Spring Boot Metrics].
+
 How others implemented it
 =========================
 
