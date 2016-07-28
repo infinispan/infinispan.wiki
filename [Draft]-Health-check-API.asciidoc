@@ -26,6 +26,59 @@ The implementation
 
 The implementation will be based on MBean which will be exposed using different options. The RESTful endpoint will be registered to the server Management Interface (default port 9990). A library mode could possibly use https://jolokia.org/[Jolokia] or http://docs.spring.io/spring-boot/docs/current/reference/html/production-ready-metrics.html[Spring Boot Metrics].
 
+RESTful health check
+====================
+
+API Design
+~~~~~~~~~~
+
+.Health check JSON api
+----
+$curl -XGET 'http://localhost:9990/_health'
+{
+  "cluster": {
+    "name": "testing-cluster",
+    "nodes": {
+      "count": 3,
+      "ids:": ["A", "B", "C"]
+    },
+    "health": "RED",
+    "host": {
+      "cpus": 4,
+      "memory": {
+        "totalMB": "8192",
+        "freeMB": "4096"
+      }
+    },
+    "caches": [
+      {
+        "name": "default",
+        "status": "DEGRADED_MODE"
+      },
+      {
+        "name": "clustered",
+        "status": "AVAILABLE"
+      },
+    ]
+  }
+}
+----
+
+Response codes:
+* 200 OK if `cluster.health` is equal to GREEN
+* 500 Internal Error otherwise
+
+API Query support
+~~~~~~~~~~~~~~~~~
+
+The API should support querying which would change the return codes. Queries should be implemented to be very friendly for a monitoring system (in other words should have 2 responses - 200 for OK and 500 for not OK).
+
+Here are some examples (assuming the response is exactly the same as shown above):
+
+* `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: eq, value: 3}}'` - returns 200 OK
+* `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: eq, value: 5}}'` - returns 500 (there are only 3 nodes)
+* `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: le, value: 3}}'` - returns 200, (3 <= 3)
+
 How others implemented it
 =========================
 
@@ -109,56 +162,3 @@ $ echo mntr | nc localhost 2185
               zk_open_file_descriptor_count 23    - only available on Unix platforms
               zk_max_file_descriptor_count 1024   - only available on Unix platforms
 ----
-
-RESTful health check
-====================
-
-API Design
-~~~~~~~~~~
-
-.Health check JSON api
-----
-$curl -XGET 'http://localhost:9990/_health'
-{
-  "cluster": {
-    "name": "testing-cluster",
-    "nodes": {
-      "count": 3,
-      "ids:": ["A", "B", "C"]
-    },
-    "health": "RED",
-    "host": {
-      "cpus": 4,
-      "memory": {
-        "totalMB": "8192",
-        "freeMB": "4096"
-      }
-    },
-    "caches": [
-      {
-        "name": "default",
-        "status": "DEGRADED_MODE"
-      },
-      {
-        "name": "clustered",
-        "status": "AVAILABLE"
-      },
-    ]
-  }
-}
-----
-
-Response codes:
-* 200 OK if `cluster.health` is equal to GREEN
-* 500 Internal Error otherwise
-
-API Query support
-~~~~~~~~~~~~~~~~~
-
-The API should support querying which would change the return codes. Queries should be implemented to be very friendly for a monitoring system (in other words should have 2 responses - 200 for OK and 500 for not OK).
-
-Here are some examples (assuming the response is exactly the same as shown above):
-
-* `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: eq, value: 3}}'` - returns 200 OK
-* `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: eq, value: 5}}'` - returns 500 (there are only 3 nodes)
-* `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: le, value: 3}}'` - returns 200, (3 <= 3)
