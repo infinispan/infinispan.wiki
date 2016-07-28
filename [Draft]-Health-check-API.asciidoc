@@ -61,7 +61,10 @@ $curl -XGET 'http://localhost:9990/_health'
         "name": "clustered",
         "status": "AVAILABLE"
       },
-    ]
+    ],
+    "log: {
+      "tail": "... very long log tail ..."
+    }
   }
 }
 ----
