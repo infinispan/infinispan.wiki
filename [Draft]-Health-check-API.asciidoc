@@ -7,6 +7,7 @@ Use cases
 =========
 
 The health check API should resolve the following use cases:
+
 * Monitoring tools which could use REST interface
 * Monitoring tools which could CLI
 * The Rolling upgrade procedure with Kubernetes (Readiness and liveness probes)
@@ -15,6 +16,7 @@ Exposed properties
 ==================
 
 The health check API should expose:
+
 * number of machines in the cluster
 * cluster name
 * overall cluster status (`RED` (cluster broken), `GREEN` (everything ok) and `YELLOW` (operating but rebalance is in progress, don't change the nodes))
