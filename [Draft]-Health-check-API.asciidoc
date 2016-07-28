@@ -158,6 +158,7 @@ API Query support
 The API should support querying which would change the return codes. Queries should be implemented to be very friendly for a monitoring system (in other words should have 2 responses - 200 for OK and 500 for not OK).
 
 Here are some examples (assuming the response is exactly the same as shown above):
+
 * `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: eq, value: 3}}'` - returns 200 OK
 * `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: eq, value: 5}}'` - returns 500 (there are only 3 nodes)
 * `$curl -XGET 'http://localhost:9990/_health?query={cluster.nodes: {operator: le, value: 3}}'` - returns 200, (3 <= 3)
