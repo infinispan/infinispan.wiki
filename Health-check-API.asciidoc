@@ -37,7 +37,7 @@ Exposing the Health API in embedded mode might be a bit problematic (especially 
 WildFly integration
 ~~~~~~~~~~~~~~~~~~~
 
-The Health API is plugged into WildFly integration bits (`/server/integration/infinispan`) as Metrics (runtime only resources which are read-only). Again the main inspiration were previously implemented Metrics and Statistics. 
+The Health API is plugged into WildFly integration bits (`/server/integration/infinispan`) as Metrics (runtime only resources which are read-only). Again, the main inspiration were previously implemented Metrics and Statistics. 
 
 WildFly exposes all management resources via https://docs.jboss.org/author/display/WFLY10/The+HTTP+management+API[HTTP Interface]. Unfortunately since the Health API is exposed in runtime it needs to be invoked using HTTP POST method (GET allows to retrieve only standard attributes and resources).
 
