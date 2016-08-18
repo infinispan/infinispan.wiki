@@ -5,3 +5,6 @@ Spring 5 will have a couple of [interesting features](https://jira.spring.io/bro
 
 A few ideas not necessarily related to Spring 5:
 * Implement a "bridge" between [Spring tasks](http://docs.spring.io/spring/docs/current/spring-framework-reference/htmlsingle/#scheduling) our [Infinispan distributed tasks](http://infinispan.org/docs/dev/user_guide/user_guide.html#DistributedExecutor).
+
+Scheduled tasks:
+* [Spring Data-like use case](https://issues.jboss.org/browse/ISPN-1068)
