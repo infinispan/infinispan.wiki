@@ -1,3 +1,5 @@
+NB. This page refers to Hot Rod, but the concepts can be applied to REST as well.
+
 Creating a cache from a remote client is an often requested feature:
 
 * JCache's API CacheManager.createCache(String cacheName, C configuration)
@@ -29,3 +31,4 @@ Persisting the configuration will only be possible if the server is in a mode wh
 * embedded server: N/A
 * standalone mode server: the server applies the configuration to its model so that it can be persisted by the subsystem writer. If part of a cluster, the operation will need to be rolled back in case of failures on other nodes
 * domain mode server: the server delegates the configuration change to its domain controller so that it is then applied to all servers in the server group. (TBD)
+
