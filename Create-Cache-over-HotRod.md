@@ -8,12 +8,26 @@ Creating a cache from a remote client is an often requested feature:
 
 Since cache configuration is very complex, remote cache creation will be limited to specifying an existing configuration template name. Additionally, caches created remotely might be temporary (i.e. they are not persisted back into the configuration, if applicable). The proposed API for the cache creation call (using the Java client as reference) would be:
 
-RemoteCache<K, V> RemoteCacheManager.createCache(String cacheName, String configurationName, boolean temporary)
+    RemoteCache<K, V> RemoteCacheManager.createCache(String cacheName, String configurationName, boolean persistInConfiguration)
+
+with the additional signature
+
+    RemoteCache<K, V> RemoteCacheManager.createCache(String cacheName, String configurationName) {
+        return createCache(cacheName, configurationName, false);
+    }
+
+For symmetry, a
+
+    RemoteCacheManager.destroyCache(String cacheName)
+
+method would remove a cache.
 
 The protocol would be enhanced with the following opcodes:
 
-0x37 = create cache request [header + config name length (vInt)  + config name (String) + temporary (1 byte)]
+0x37 = create cache request [header + config name length (vInt)  + config name (String) + persist (1 byte)]
 0x38 = create cache response
+0x39 = destroy cache request [header]
+0x40 = destroy cache response
 
 The usual status / error codes will be used in the response.
 
@@ -24,6 +38,8 @@ Server-side, cache creation should adhere to the following rules:
 * an empty configurationName will use the configuration of the default cache
 * if the temporary flag is not set, then the cache configuration will be persisted so that it will be recreated on startup
 * cache creation would be disallowed on a degraded cluster
+* the operation would require the ADMIN permission if authorization is enabled
+* if authorization is disabled, the operation would be allowed only when invoked over a loopback interface
 
 New nodes joining an existing cluster with caches created by the above operation might not have the required cache in their configuration. Therefore the coordinator should send back a join response with the list of running caches which need to be created, including their configuration name as well as whether they are temporary.
 
