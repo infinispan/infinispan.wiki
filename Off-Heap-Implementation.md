@@ -18,7 +18,7 @@ Both this and off heap together do not make sense
 
 ## Configuration
 
-Off heap memory would be configured under a new element "TO BE DECIDED" along with storeAsBinary and wrapByteArray.  This element is mutually exclusive as it wouldn't make sense to use them together.  Compatibility would fall under this but we are planning on removing Compatibility in Infinispan 9 as well
+Off heap memory would be configured under a new element "STORAGE"? "MEMORY"? (under data container?) along with storeAsBinary and wrapByteArray.  This element is mutually exclusive as it wouldn't make sense to use them together.  Compatibility would fall under this but we are planning on removing Compatibility in Infinispan 9 as well
 
 ## Put operation
 
@@ -56,4 +56,4 @@ Netty can utilize direct byte buffers for its data read from the socket.  This c
 
 ## Compatibility
 
-It is unclear how compatibility will work with off heap.  Currently the object would be deserialized from a byte[] and then serialized using JBoss Marshalling before it is stored.  This means that any access would then have to deserialize the off heap memory into the object which is then serialized in the output required by the requestor.  This could lead to a big performance degradation.
+Compatibility cannot be enabled with off heap and will throw an exception preventing the cache from starting.
