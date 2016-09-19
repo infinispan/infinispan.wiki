@@ -18,7 +18,7 @@ Both this and off heap together do not make sense
 
 ## Configuration
 
-Off heap memory would be configured under a new element "STORAGE"? "MEMORY"? (under data container?) along with storeAsBinary and wrapByteArray.  This element is mutually exclusive as it wouldn't make sense to use them together.  Compatibility would fall under this but we are planning on removing Compatibility in Infinispan 9 as well
+Off heap memory would be configured under a new element ("STORAGE"?, "MEMORY"?, under data container?) along with storeAsBinary and wrapByteArray.  The wrapByteArray is a new configuration to replace equivalence that allows for byte[] to be used as key or values.  This element is mutually exclusive as it wouldn't make sense to use them together.  Compatibility would fall under this but we are planning on removing Compatibility in Infinispan 9 as well
 
 ## Put operation
 
