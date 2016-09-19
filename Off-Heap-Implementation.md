@@ -16,6 +16,10 @@ DeltaAware would technically work, but it will take a significant performance hi
 5. Store as Binary
 Both this and off heap together do not make sense
 
+## Configuration
+
+Off heap memory would be configured under a new element "TO BE DECIDED" along with storeAsBinary and wrapByteArray.  This element is mutually exclusive as it wouldn't make sense to use them together.  Compatibility would fall under this but we are planning on removing Compatibility in Infinispan 9 as well
+
 ## Put operation
 
 The general idea for core is as following for a general put:
@@ -37,6 +41,10 @@ A get will work in a similar fashion:
 ## Bulk operations
 
 Bulk methods such as distributed streams will require deserialization of entries on each node.  If we store the hash along with the off heap instance we do not need to deserialize non owned keys as the hash code would determine which segment it is in.
+
+## Statistics
+
+We need to make statistics available that show how much direct memory is in use (blocks? available? used?).  Unfortunately this may have an issue with separating information by cache level and may only provide per node usage.
 
 # Server considerations
 
