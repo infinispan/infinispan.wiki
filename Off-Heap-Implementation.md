@@ -1,5 +1,6 @@
 Infinispan currently only stores entries on the Java heap.  This can cause issues if the cache is used in such a way that a large amount of stop the world garbage collections are performed.  One such fix is to write these objects to a cache store, however this can cause performance issues.  Instead Infinispan would like to instead of storing entries on the Java heap but rather to store them in off heap memory managed by Infinispan itself.  This would allow for more memory to be used and should reduce significantly the number of garbage collections required.
 
+
 This requires quite of a bit of work to be done in the core module of Infinispan.  Before I go into the details of how the overall design for core will go I will list some limitations
 
 ## Limitations
@@ -36,3 +37,15 @@ A get will work in a similar fashion:
 ## Bulk operations
 
 Bulk methods such as distributed streams will require deserialization of entries on each node.  If we store the hash along with the off heap instance we do not need to deserialize non owned keys as the hash code would determine which segment it is in.
+
+# Server considerations
+
+The server doesn't require as many changes as in the core, but there are a few things to implement and investigate
+
+## Reuse Netty buffer
+
+Netty can utilize direct byte buffers for its data read from the socket.  This can be useful to reuse these to prevent an additional byte[] allocation.  It is unclear if this will work as intended, but if possible this will be added.  Even if this works it may not save any performance however for writes as JGroups currently only allows for byte[] to be written and not off heap memory.
+
+## Compatibility
+
+It is unclear how compatibility will work with off heap.  Currently the object would be deserialized from a byte[] and then serialized using JBoss Marshalling before it is stored.  This means that any access would then have to deserialize the off heap memory into the object which is then serialized in the output required by the requestor.  This could lead to a big performance degradation.
