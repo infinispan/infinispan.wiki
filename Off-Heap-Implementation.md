@@ -31,7 +31,7 @@ A get will work in a similar fashion:
 
 1. Originator immediately deserializes the object as a wrapped byte[] (Do we use hashCode for byte[] or object?)
 2. Originator sends wrapped byte[] to the owner(s) to retrieve the value
-3. Hacky but the wrapped byte[] can compare equivalence to the off heap object without having to allocate a byte[] (indexed gets) - (TODO: check bulk get byte[] - requires read only copy though)
+3. Hacky but the wrapped byte[] can compare equivalence to the off heap object without having to allocate a byte\[\] (indexed gets) - (TODO: check bulk get byte[] - requires read only copy though)
 4. Originator deserializes byte[] to an object before returning to caller
 
 ## Bulk operations
