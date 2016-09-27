@@ -18,7 +18,7 @@ The health check API should expose:
 
 * number of machines in the cluster
 * cluster name
-* overall cluster status (`RED` (cluster broken), `GREEN` (everything ok) and `YELLOW` (operating but rebalance is in progress, don't change the nodes))
+* overall cluster status (`UNHEALTHY`, `HEALTHY` and `REBALANCING` (operating but rebalance is in progress, don't change the nodes))
 * per cache status
 * log tail (last X lines)
 
@@ -59,8 +59,8 @@ Content-Length: 1927
 Date: Wed, 10 Aug 2016 10:39:15 GMT
 
 {
-    "cache-health" : "GREEN",
-    "cluster-health" : ["test"],
+    "cache-health" : "HEALTHY",
+    "cluster-health" : ["test", "HEALTHY"],
     "cluster-name" : "clustered",
     "free-memory" : 96778,
     "log-tail" : [
