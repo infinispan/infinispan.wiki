@@ -80,11 +80,11 @@ This is a way to negate a (list of) full-text predicate meaning get all entries 
 ----
 # Preferred as it's more natural in the language
 select t from Transaction t
-         where not ( t.status : "+failed" or t.status : "+blocked" )
+         where not ( t.status : +"failed" or t.status : +"blocked" )
 
 # Alternative closer to the Hibernate Search Query DSL
 select t from Transaction t
-         where all except ( t.status : "+failed" or t.status : "+blocked" )
+         where all except ( t.status : +"failed" or t.status : +"blocked" )
 ----
 
 === Boosting and constant score
@@ -97,14 +97,14 @@ One can also force a score to be ignored or made constant for a subtree of the f
 # term boosting
 # TODO check term boosting with Gustavo, does Hibernate Search supports term boosting
 select u from User u
-         where u.firstname : "Adrian^3 Emmanuel"
+         where u.firstname : ("Adrian"^3 "Emmanuel")
 
 # field boosting option 1
 select u from User u
-         where u.firstname^3: "Adrian Emmanuel"
+         where u.firstname^3: ("Adrian" "Emmanuel")
 # field boosting option 2
 select u from User u
-         where u.firstname: "Adrian Emmanuel"^3
+         where u.firstname: ("Adrian" "Emmanuel"^3)
 
 # sub query boosting based on option2
 select u from User u
@@ -118,7 +118,7 @@ Now let's tackle constant score
 ----
 select u from User u
          where ( (u.firstname : "Adrian")^3 OR (u.firstname : "Emmanuel") )
-               and (u.lastname : "Nistor Bernard") )^[constant=10]
+               and (u.lastname : ("Nistor" "Bernard")) )^[constant=10]
 ----
 
 === Analyzer
