@@ -130,8 +130,10 @@ It is sometimes necessary to force a different analyzer between query time and i
 ----
 select u from User u
          where u.firstname : "Emmanuel" with analyzer "ngram"
-               and u.lastanme_3gram : "ber" with no analyzer
+               and u.lastname_3gram : ("ber" "rna" "nar" "ard")^6 with no analyzer
 ----
+
+this syntax `with (no) analyzer` can only be present after a predicate and not on a composed query.
 
 === More like this
 
