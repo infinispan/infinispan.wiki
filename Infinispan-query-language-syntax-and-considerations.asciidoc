@@ -99,7 +99,7 @@ One can also force a score to be ignored or made constant for a subtree of the f
 select u from User u
          where u.firstname : ("Adrian"^3 "Emmanuel")
 
-# field boosting option 1
+# field boosting option 1 (DO NOT IMPLEMENT)
 select u from User u
          where u.firstname^3: ("Adrian" "Emmanuel")
 # field boosting option 2
