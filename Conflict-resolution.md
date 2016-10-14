@@ -25,6 +25,7 @@ enum PartitionHandling {
 ```
 
 Selecting preferred partition for given segment:
+
 1. (discutable) The partition that had all owners before split?
 1. Overall size of partition
 1. Order in members list (just make the choice deterministic)
@@ -32,8 +33,10 @@ Selecting preferred partition for given segment:
 Selecting preferred entry when there's no split brain (failed operation kept the cluster inconsistent): preferred entry is the one from primary owner.
 
 Automatic merging after split-brain heal:
+
 * before the merged entry is written to all partitions, partition A should not see modifications from B and vice versa (merge happens before installing a merged topology)
 * merge uses EntryMergePolicy from configuration
 
 Other thougts:
+
 * for all-keys conflict resolution the primary needs to request whole segment, not just presently owned keys because it may miss some - we could reuse InboundTransferTask?
