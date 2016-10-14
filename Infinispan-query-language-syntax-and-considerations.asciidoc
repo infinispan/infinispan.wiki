@@ -1,2 +1,41 @@
 Authors: Adrian Nistor, Emmanuel Bernard
 
+== Syntax
+
+The basic syntax is a cleanup JP-QL + the embedding of the Lucene query syntax.
+
+TODO: describe the syntax
+
+The following sections enhance the syntax with more advanced full-text query support.
+
+=== Sort
+
+Full-text search allow sorting by score, by order in the index and by distance.
+
+[SOURCE]
+----
+select u from User u where u.firstname : "Emmanuel" order by u.lastname, score(), index()
+----
+
+We use a function approach to differentiate properties from the full-text search operators.
+
+One can also order by distance from a given point.
+
+[SOURCE]
+----
+# when a single spatial predicate is present
+select u from User u where u within (5 km) of (:longitude, :latitude) order by distance(:lon)
+
+# when no or several spatial predicates are present, we need to express the distance and point to distance from
+select u from User u order by distance(u, :longitude, :latitude) # option 1
+select u from User u order by distance(u) from(:longitude, :latitude) desc # option 2
+----
+
+== Security
+
+At the implementation detail, we need to ensure we are not susceptible to DoS attack from a rogue client query.
+Possible ideas:
+
+* stop if the query payload looks too big and could lead to a huge memory consumption upon parsing
+* TODO: what else
+
