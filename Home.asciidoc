@@ -15,6 +15,7 @@ Pages specific to query related topics.
 * https://github.com/infinispan/infinispan/wiki/Continuous-query-design-and-indexless-queries[Continuous queries and indexless queries]
 * https://github.com/infinispan/infinispan/wiki/Index-affinity-proposal[Index affinity]
 * https://github.com/infinispan/infinispan/wiki/A-continuum-of-data-structure-and-query-complexity[Continuum of data structure complexity]
+* https://github.com/infinispan/infinispan/wiki/Infinispan-Query-Language[Infinispan query language syntax and considerations]
 
 == Rules
 Make sure you read link:https://github.com/infinispan/infinispan/wiki/Design-Wiki-Rules[the rules to writing design docs] before editing anything.
