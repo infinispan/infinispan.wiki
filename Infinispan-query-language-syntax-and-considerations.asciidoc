@@ -104,7 +104,7 @@ select u from User u
          where u.firstname^3: ("Adrian" "Emmanuel")
 # field boosting option 2
 select u from User u
-         where u.firstname: ("Adrian" "Emmanuel"^3)
+         where u.firstname: ("Adrian" "Emmanuel")^3
 
 # sub query boosting based on option2
 select u from User u
