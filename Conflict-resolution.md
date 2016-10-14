@@ -8,6 +8,7 @@ interface ConflictResolutionManager {
 }
 
 // Not only for partition handling = ALLOW_ALL but also fixing failed writes
+@Experimental // don't set it in stone now
 interface EntryMergePolicy {
    CacheEntry merge(CacheEntry preferredEntry, CacheEntry otherEntry);
 }
@@ -16,7 +17,6 @@ interface EntryMergePolicy {
 // preferred-always (return null if preferred is null)
 // preferred-non-null (return preferred if none is null)
 
-// in <parition-handling /> deprecate enabled="true|false", add type="deny-all|allow-reads|allow-all"
 enum PartitionHandling {
    DENY_ALL, // if the partition does not have all owners, both reads and writes are allowed
    ALLOW_READS, // degraded but allows stale reads
@@ -37,6 +37,12 @@ Automatic merging after split-brain heal:
 * before the merged entry is written to all partitions, partition A should not see modifications from B and vice versa (merge happens before installing a merged topology)
 * merge uses EntryMergePolicy from configuration
 
-Other thougts:
+Configuration (<parition-handling />):
+
+* deprecate `enabled="true|false"`
+* add `type="deny-all|allow-reads|allow-all"`
+* add `entry-merge-policy="version-based|preferred-always|preferred-non-null|custom class name"`
+
+Other thoughts:
 
 * for all-keys conflict resolution the primary needs to request whole segment, not just presently owned keys because it may miss some - we could reuse InboundTransferTask?
