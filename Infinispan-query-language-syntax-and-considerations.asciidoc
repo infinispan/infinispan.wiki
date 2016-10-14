@@ -176,6 +176,18 @@ where u.property someMagicFullTextSearchOperator [some values or parameters] wit
 In this model, options are generic key/values deemed less important and not requiring a keyword.
 ====
 
+=== Explore DisMax
+
+Dismax is like a boolean query except the score of matching document is computed differently, it takes the best of the score of the document from all of the subqueries.
+https://www.elastic.co/guide/en/elasticsearch/reference/5.0/query-dsl-dis-max-query.html
+https://lucidworks.com/blog/2010/05/23/whats-a-dismax/
+
+[source]
+----
+select u from User u
+         where u.fistname: "
+----
+
 === Remaining syntax TODOs
 
 * discuss generic options (see above)
