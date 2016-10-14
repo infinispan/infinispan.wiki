@@ -3,9 +3,9 @@ TODO: organize, this is a dump of ideas
 On-demand operations:
 ```
 interface ConflictResolutionManager {
-   Map<Address, CacheEntry> getAllVersions(Object key);
-   Stream<Map<Address, CacheEntry>> getConflicts();
-   void resolveConflict(Object key); // applies EntryMergePolicy and updates all owners
+   Map<Address, CacheEntry> getAllVersions(Object key); // can run from any node
+   Stream<Map<Address, CacheEntry>> getConflicts(); // can run from any node, chunked?
+   void resolveConflict(Object key); // applies EntryMergePolicy and updates all owners using putIfAbsent/replace/(versioned replace), always runs from primary
    void resolveConflicts();
 }
 
@@ -13,6 +13,10 @@ interface ConflictResolutionManager {
 interface EntryMergePolicy {
    CacheEntry merge(CacheEntry preferredEntry, CacheEntry otherEntry);
 }
+// OOTB implementations:
+// version-based: any version is better than null, possibility to store timestamp in version to implement last update policy?
+// preferred-always (return null if preferred is null)
+// preferred-non-null (return preferred if none is null)
 
 // in <parition-handling /> deprecate enabled="true|false", add type="deny-all|allow-reads|allow-all"
 enum PartitionHandling {
@@ -33,6 +37,5 @@ Automatic merging after split-brain heal:
 * before the merged entry is written to all partitions, partition A should not see modifications from B and vice versa (merge happens before installing a merged topology)
 * merge uses EntryMergePolicy from configuration
 
-
-Configuration:
-* 
+Other thougts:
+* for all-keys conflict resolution the primary needs to request whole segment, not just presently owned keys because it may miss some - we could reuse InboundTransferTask?
