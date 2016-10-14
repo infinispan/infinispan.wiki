@@ -1,5 +1,3 @@
-TODO: organize, this is a dump of ideas
-
 On-demand operations:
 ```
 interface ConflictResolutionManager {
@@ -28,8 +26,8 @@ enum PartitionHandling {
 
 Selecting preferred partition for given segment:
 1. (discutable) The partition that had all owners before split?
-2. Overall size of partition
-3. Order in members list (just make the choice deterministic)
+1. Overall size of partition
+1. Order in members list (just make the choice deterministic)
 
 Selecting preferred entry when there's no split brain (failed operation kept the cluster inconsistent): preferred entry is the one from primary owner.
 
