@@ -176,6 +176,7 @@ where u.property someMagicFullTextSearchOperator [some values or parameters] wit
 ----
 
 In this model, options are generic key/values deemed less important and not requiring a keyword.
+This could be useful for things like boolean query options like `minimumNumberShouldMatch`, dismax query etc.
 ====
 
 === Explore DisMax
@@ -184,11 +185,25 @@ Dismax is like a boolean query except the score of matching document is computed
 https://www.elastic.co/guide/en/elasticsearch/reference/5.0/query-dsl-dis-max-query.html
 https://lucidworks.com/blog/2010/05/23/whats-a-dismax/
 
+Elasticsearch and Solr expose different approach to use DisMaxQuery and exposing it differently to the user.
+
 [source]
 ----
 select u from User u
          where u.fistname: "
 ----
+
+=== Meta thinking
+
+Express all full-text things as function calls that can be nested:
+
+* AND(query1, queryn), OR
+* within(,,,)
+* morelikethis
+* fuzzy(field, fuzzyFactor)
+* etc
+
+And have a flat syntactic sugar to replace them (or a subset of their usage)
 
 === Remaining syntax TODOs
 
