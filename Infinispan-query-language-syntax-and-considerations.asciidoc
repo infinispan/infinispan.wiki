@@ -14,7 +14,8 @@ Full-text search allow sorting by score, by order in the index and by distance.
 
 [SOURCE]
 ----
-select u from User u where u.firstname : "Emmanuel" order by u.lastname, score(), index()
+select u from User u where u.firstname : "Emmanuel"
+         order by u.lastname, score(), index()
 ----
 
 We use a function approach to differentiate properties from the full-text search operators.
@@ -24,12 +25,71 @@ One can also order by distance from a given point.
 [SOURCE]
 ----
 # when a single spatial predicate is present
-select u from User u where u within (5 km) of (:longitude, :latitude) order by distance(:lon)
+select u from User u
+         where u within (5 km) of (:latitude, :longitude)
+         order by distance()
 
 # when no or several spatial predicates are present, we need to express the distance and point to distance from
-select u from User u order by distance(u, :longitude, :latitude) # option 1
-select u from User u order by distance(u) from(:longitude, :latitude) desc # option 2
+# option 1
+select u from User u
+         order by distance(u, :latitude, :longitude)
+# option 2
+select u from User u
+         order by distance(u) from(:latitude, :longitude) desc
 ----
+
+=== Spatial
+
+[SOURCE]
+----
+# here we use the default @Spatial index (Hibernate Search style
+# the latitude/longitude fields an driven by the annotation metadata
+select u from User u
+         where u within (5 km) of (:latitude, :longitude)
+
+# here we use an explicit spatial name (either the coordinates property
+# or a synthetic property representing the tuple latitude, longitude
+select u from User u
+         where u.location within (5 km) of (:latitude, :longitude)
+
+# here we use the actual latitude and longitude properties explicitly
+# this is not the Hibernate Search style, so one would need to find the
+# spatial index from these properties.
+# or a synthetic property representing the tuple latitude, longitude
+select u from User u
+         where (u.address,latitude, u.address.longitude) within (5 km) of (:latitude, :longitude)
+
+----
+
+The third option does not have my preference but felt more natural initially.
+Both variation 1 and 2 are the one targeted.
+
+[NOTE]
+====
+I'm not happy about the confusion of latitude vs longitude (ordering).
+Which one comes first, could we have a syntax making this explicit.
+Apparently, latitude, then longitude is the standard.
+Maybe that's goo enough?
+====
+
+=== All except
+
+This is a way to negate a (list of) full-text predicate meaning get all entries except the ones matching the sub predicates.
+
+[source]
+----
+# Preferred as it's more natural in the language
+select t from Transaction t
+         where not ( t.status : "+failed" or t.status : "+blocked" )
+
+# Alternative closer to the Hibernate Search Query DSL
+select t from Transaction t
+         where all except ( t.status : "+failed" or t.status : "+blocked" )
+----
+
+=== Boosting and constant score
+
+Every nested full-text query should be boostable and constant scorable
 
 == Security
 
@@ -38,4 +98,3 @@ Possible ideas:
 
 * stop if the query payload looks too big and could lead to a huge memory consumption upon parsing
 * TODO: what else
-
