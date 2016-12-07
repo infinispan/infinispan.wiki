@@ -44,19 +44,31 @@ For large caches and large number of listeners, the includeCurrentState can be o
 
 ## The proposal
 
+### Event storage
+
 In order to broaden usage scope of remote listener by addressing the above issues, a storage of events
 would be required. 
   
-Each cache would be associated with an event storage cache that would persist the events.   
+Each cache would be associated with an off-heap bounded event storage cache that would persist the events with a monotonically increasing id. This cache will be indexed so that retrieval by id range is efficient.
 
-The event storage would be DIST for redundancy, and writes would be forced to be local-only to reduce latency.   
+The write to the event log would be async in order to not affect normal data writes.
 
-The cache where events are originated from and the event storage cache would need to have matching consistent hashes 
-(```SyncConsistentHashFactory```?) so that remote writes are avoided.  
+### The client
 
-The event storage would need to be bounded in size (configurable) so that it can be used to replay events that happened only during fail-over windows.  
+The client would register a listener to the server and if it specifies ```includeState=true``` it will receive the contents of the event storage cache before receiving the changes on the data.
 
-Upon client listener registration, a usage of ```includeCurrentState=true``` will cause the server to replay events contained in the event storage instead of all state.
+The client would store locally the id of the last event consumed/received and would ask the server 
+for the next events, passing back the last acknowledged id. The client can also be configured with a batch size (or a poll frequency) to control the events polling frequency.
+
+This pull style architecture will allow the client to consume messages in its own pace, and if the client dies and comes back later, as long as the last id consumed is available, it can resume consuming messages from where it stopped.
+
+Also, events would not be lost during a failover scenario: the events would continue to be saved on the server while the client registers a new listener to another server in the cluster, and when the listener is up and running, comsumption would be carried on from the last id.
+
+### Open questions
+
+Sync listeners? 
+Event cache persistence?  
+
 
 
 
