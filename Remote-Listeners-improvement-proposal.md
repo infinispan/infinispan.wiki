@@ -55,9 +55,9 @@ The write to the event log would be async in order to not affect normal data wri
 
 ### The client
 
-The client would register a listener to the server and if it specifies ```includeState=true``` it will receive the contents of the event storage cache before receiving the changes on the data.
+The client would register a listener to the server and if it specifies ```includeState=true``` it will receive all the contents of the event storage cache before receiving the changes on the data. Otherwise, upon registration, it will receive back the id of the most recent event.
 
-The client would store locally the id of the last event consumed/received and would ask the server 
+The client would then store locally the id of the last event consumed/received and would ask the server 
 for the next events, passing back the last acknowledged id. The client can also be configured with a batch size (or a poll frequency) to control the events polling frequency.
 
 This pull style architecture will allow the client to consume messages in its own pace, and if the client dies and comes back later, as long as the last id consumed is available, it can resume consuming messages from where it stopped.
