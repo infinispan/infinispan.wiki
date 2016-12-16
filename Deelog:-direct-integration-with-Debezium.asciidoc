@@ -1,4 +1,4 @@
-## Goal
+== Goal
 
 Make Infinispan a Debezium source connector.
 Improve as much as possible change event capture minimizing the risk of change loss.
@@ -6,7 +6,7 @@ The state in Kafka must be eventually consistent with the Infinispan state.
 
 This proposal also integrates lightly with Infinispan: it does not require a native event log system in Infinispan.
 
-## Proposal
+== Proposal
 
 The total order would not be global across the system but per key.
 The accepted order will be the one eventually captured in Kafka.
@@ -34,18 +34,18 @@ what operations are already in and writes the missing ones.
 
 There are a few cool things:
 
-- few to no change in what Infinispan does
-- no global ordering simplifies things and frankly is fine for most
+* few to no change in what Infinispan does
+* no global ordering simplifies things and frankly is fine for most
  Debezium cases. In the end a global order could be defined after the
  fact (by not partitioning for example). But that's a pure downstream
  concern.
-- everything is async compared to the Infinispan ops
-- the in-memory log can remain in memory as it is protected by replicas
-- the in-memory log is self cleaning thanks to the state in Kafka
+* everything is async compared to the Infinispan ops
+* the in-memory log can remain in memory as it is protected by replicas
+* the in-memory log is self cleaning thanks to the state in Kafka
 
 This model works as long as we don't lose two owners consecutively before enough replicas have caught up (queue change wise).
 
-## When two owners die too fast
+== When two owners die too fast
 
 We're in trouble.
 
@@ -65,7 +65,7 @@ ATM option 2 or 3 feel the most appropriate as building the diff on the Infinisp
 
 Would it help to do a many to one between segments and kafka partitions?
 
-## On initial cluster start
+== On initial cluster start
 
 We are also somewhat in trouble.
 How do we know that we had a clean stop with full queue flushed?
@@ -73,18 +73,18 @@ How do we know that we had a clean stop with full queue flushed?
 If the queues have not been flushed, then we are back to the problem of the two owners dying too fast (see above).
 If the queues have been flushed properly, Kafka is in a correct state and we can carry on.
 
-## Additional cleaning
+== Additional cleaning
 
 When a replica is elected as new owner, we need to differentiate two statuses:
 
-- the new owner has no queue and thus we have lost change events and eventual consistency
-- the new owner has a queue which is either non empty (catch up to do) or empty because it was already synced. In this situation we are good on our eventual consistency promise.
+* the new owner has no queue and thus we have lost change events and eventual consistency
+* the new owner has a queue which is either non empty (catch up to do) or empty because it was already synced. In this situation we are good on our eventual consistency promise.
 
-## Opened questions
+== Opened questions
 
 How to capture transaction
 
-## Alternative
+== Alternative
 
 Rely on a full fledge log handled by Infinispan itself: see [Gustavo's proposal](https://github.com/infinispan/infinispan/wiki/Remote-Listeners-improvement-proposal).
 On that front, it looks like a full fledge log is more complex to get right and we can start with proposal Deelog before exploring the full-fledge log.
