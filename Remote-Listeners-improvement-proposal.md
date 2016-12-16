@@ -155,6 +155,7 @@ The following consumers need to be supported/benefit from this proposal:
 * Clustered Queries (Java and non-Java)
 * Remote listeners (Java and non-Java)
 * Spark connector (DStream)
+* Near caches
 * Debezium
 * Other eventual new integrations: Apache Flick, Storm, etc
 
