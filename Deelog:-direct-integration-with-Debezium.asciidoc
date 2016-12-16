@@ -1,3 +1,9 @@
+== Contributors
+
+Emmanuel Bernard, Randall Hauch
+
+Initial proposal 2016-12-09
+
 == Goal
 
 Make Infinispan a Debezium source connector.
