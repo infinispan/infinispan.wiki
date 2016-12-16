@@ -1,4 +1,4 @@
-== Goal
+## Goal
 
 Make Infinispan a Debezium source connector.
 Improve as much as possible change event capture minimizing the risk of change loss.
@@ -6,7 +6,7 @@ The state in Kafka must be eventually consistent with the Infinispan state.
 
 This proposal also integrates lightly with Infinispan: it does not require a native event log system in Infinispan.
 
-== Proposal
+## Proposal
 
 The total order would not be global across the system but per key.
 The accepted order will be the one eventually captured in Kafka.
@@ -45,15 +45,15 @@ There are a few cool things:
 
 This model works as long as we don't lose two owners consecutively before enough replicas have caught up (queue change wise).
 
-== What happens when two owners die too fast
+## What happens when two owners die too fast
 
 We're in trouble.
 
-== Alternative
+## Alternative
 
 Rely on a full fledge log handled by Infinispan itself: see [Gustavo's proposal](https://github.com/infinispan/infinispan/wiki/Remote-Listeners-improvement-proposal).
 On that front, it looks like a full fledge log is more complex to get right and we can start with proposal Deelog before exploring the full-fledge log.
 
-== Opened questions
+## Opened questions
 
 How to capture transaction
