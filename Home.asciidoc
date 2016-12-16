@@ -17,5 +17,9 @@ Pages specific to query related topics.
 * https://github.com/infinispan/infinispan/wiki/A-continuum-of-data-structure-and-query-complexity[Continuum of data structure complexity]
 * https://github.com/infinispan/infinispan/wiki/Infinispan-query-language-syntax-and-considerations[Infinispan query language syntax and considerations]
 
+=== Event log and capture
+
+* https://github.com/infinispan/infinispan/wiki/deelog[Deelog: direct integration with Debezium]
+
 == Rules
 Make sure you read link:https://github.com/infinispan/infinispan/wiki/Design-Wiki-Rules[the rules to writing design docs] before editing anything.
