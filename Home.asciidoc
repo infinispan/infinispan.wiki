@@ -20,6 +20,7 @@ Pages specific to query related topics.
 === Event log and capture
 
 * https://github.com/infinispan/infinispan/wiki/Deelog:-direct-integration-with-Debezium[Deelog: direct integration with Debezium]
+* https://github.com/infinispan/infinispan/wiki/Hot-cache-via-Debezium[Hot cache via Debezium]
 
 == Rules
 Make sure you read link:https://github.com/infinispan/infinispan/wiki/Design-Wiki-Rules[the rules to writing design docs] before editing anything.
